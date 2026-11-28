@@ -1,0 +1,175 @@
+/* ============================================================
+   Doctor Chat - 医生端聊天
+   ============================================================ */
+
+.dc {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--bg);
+}
+
+/* --- 顶部 --- */
+.dc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20rpx);
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.08);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.dc-head-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #147D5E 0%, #0A5C44 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dc-head-avatar-text {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.dc-head-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dc-head-name {
+  display: block;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+  font-feature-settings: 'tnum';
+}
+
+.dc-head-sub {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+/* 已解决按钮 */
+.dc-resolve {
+  padding: 12rpx 24rpx;
+  border-radius: var(--r-pill);
+  background: #0A5C44;
+  flex-shrink: 0;
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+
+  /* 待患者确认态：弱化视觉，不再可点 */
+  &--pending {
+    background: var(--ink-disabled);
+  }
+}
+
+.dc-resolve-text {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+/* --- 消息区 --- */
+.dc-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.dc-messages {
+  padding: var(--s-4);
+  padding-bottom: var(--s-5);
+}
+
+/* --- 底部输入区 --- */
+.dc-input-bar {
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20rpx);
+  border-top: 1rpx solid rgba(60, 60, 67, 0.08);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.dc-cost-bar {
+  padding: var(--s-2) var(--s-4);
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.05);
+}
+
+.dc-cost-text {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.dc-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3) var(--s-2);
+}
+
+.dc-input {
+  flex: 1;
+  min-height: 64rpx;
+  max-height: 160rpx;
+  padding: 16rpx 24rpx;
+  border-radius: var(--r-xl);
+  background: var(--bg-tertiary);
+  font-size: var(--fs-base);
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.dc-input-placeholder {
+  color: var(--ink-muted);
+}
+
+.dc-send {
+  flex-shrink: 0;
+  height: 64rpx;
+  padding: 0 28rpx;
+  border-radius: var(--r-pill);
+  background: var(--ink-disabled);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &--active {
+    background: #0A5C44;
+
+    &:active {
+      transform: scale(0.97);
+      opacity: 0.7;
+    }
+  }
+}
+
+.dc-send-text {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+/* 免责声明 */
+.dc-disclaimer {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+  text-align: center;
+  padding: 0 var(--s-4) var(--s-2);
+}

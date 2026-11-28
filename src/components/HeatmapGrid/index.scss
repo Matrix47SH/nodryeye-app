@@ -1,0 +1,107 @@
+.hm {
+  display: flex;
+  gap: var(--s-2);
+
+  /* --- 时段标签 --- */
+  &-labels {
+    flex-shrink: 0;
+  }
+
+  &-label {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  &-label-text {
+    font-size: 18rpx;
+    color: var(--ink-muted);
+    line-height: 1;
+  }
+
+  /* --- 日期列 --- */
+  &-scroll {
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  &-row {
+    display: inline-flex;
+    gap: 6rpx;
+  }
+
+  &-col {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6rpx;
+    border-radius: var(--r-sm);
+    transition: background-color 0.15s ease;
+
+    &--hover {
+      background: rgba(60, 60, 67, 0.08);
+    }
+  }
+
+  &-date {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &-date-text {
+    font-size: 18rpx;
+    color: var(--ink-muted);
+    line-height: 1;
+    font-feature-settings: 'tnum';
+  }
+
+  /* --- 格子 --- */
+  &-cell-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &-cell {
+    border-radius: 8rpx;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4rpx;
+    overflow: hidden;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+    &:active {
+      transform: scale(1.12);
+      box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.16);
+    }
+  }
+
+  &-bars {
+    display: flex;
+    gap: 2rpx;
+    align-items: flex-end;
+  }
+
+  &-bar {
+    width: 5rpx;
+    height: 12rpx;
+    border-radius: 2rpx;
+  }
+
+  /* --- hero 主题（白字，嵌在深色卡片里）--- */
+  &--hero {
+    .hm-label-text {
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .hm-date-text {
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .hm-col--hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+  }
+}

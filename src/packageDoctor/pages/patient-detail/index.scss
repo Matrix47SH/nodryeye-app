@@ -1,0 +1,279 @@
+/* ============================================================
+   Patient Detail - 患者详情
+   ============================================================ */
+
+.dd {
+  min-height: 100vh;
+  padding: var(--s-4) var(--s-4) calc(var(--s-7) + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+
+/* --- 头部 --- */
+.dd-head {
+  padding: 0 0 var(--s-4);
+}
+
+.dd-title {
+  margin-top: var(--s-1);
+  letter-spacing: 0.04em;
+  font-feature-settings: 'tnum';
+}
+
+.dd-sub {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  margin-top: var(--s-1);
+}
+
+/* --- 范围切换 --- */
+.dd-range {
+  display: flex;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+
+.dd-range-tab {
+  flex: 1;
+  height: 64rpx;
+  border-radius: var(--r-pill);
+  background: var(--bg-card);
+  border: 1rpx solid rgba(60, 60, 67, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+
+  &--active {
+    background: #0A5C44;
+    border-color: #0A5C44;
+
+    .dd-range-text {
+      color: #FFFFFF;
+    }
+  }
+}
+
+.dd-range-text {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* --- 卡片 --- */
+.dd-card {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.dd-card-title {
+  display: block;
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: var(--s-1);
+}
+
+.dd-card-sub {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  margin-bottom: var(--s-3);
+}
+
+.dd-heat {
+  margin-top: var(--s-2);
+}
+
+/* --- 操作 --- */
+.dd-actions {
+  display: flex;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+
+.dd-action {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: 88rpx;
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+}
+
+.dd-action-icon {
+  font-size: 32rpx;
+  line-height: 1;
+}
+
+.dd-action-text {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: #0A5C44;
+}
+
+/* --- 方案 --- */
+.dd-plan {
+  padding: var(--s-3) 0;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+}
+
+.dd-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.dd-plan-title {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dd-plan-status {
+  padding: 2rpx 12rpx;
+  border-radius: var(--r-pill);
+  background: var(--bg-tertiary);
+
+  &--active {
+    background: rgba(52, 199, 89, 0.15);
+  }
+}
+
+.dd-plan-status-text {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  font-weight: 600;
+
+  .dd-plan-status--active & {
+    color: #248A3D;
+  }
+}
+
+.dd-plan-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 6rpx 0;
+}
+
+.dd-plan-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: #0A5C44;
+  flex-shrink: 0;
+}
+
+.dd-plan-name {
+  flex: 1;
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+.dd-plan-freq {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  font-feature-settings: 'tnum';
+}
+
+/* --- 记录 --- */
+.dd-records {
+  margin-top: var(--s-2);
+}
+
+.dd-record {
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.dd-record-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3) 0;
+}
+
+.dd-record-date {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dd-record-count {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  font-feature-settings: 'tnum';
+}
+
+.dd-record-list {
+  padding-bottom: var(--s-3);
+}
+
+.dd-record-item {
+  padding: var(--s-2) var(--s-3);
+  background: var(--bg-tertiary);
+  border-radius: var(--r-sm);
+  margin-bottom: var(--s-2);
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.dd-record-item-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: 4rpx;
+}
+
+.dd-record-slot {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dd-record-time {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  font-feature-settings: 'tnum';
+}
+
+.dd-record-backfill {
+  font-size: var(--fs-xs);
+  color: #C9985A;
+  background: rgba(201, 152, 90, 0.15);
+  padding: 2rpx 10rpx;
+  border-radius: var(--r-pill);
+}
+
+.dd-record-text {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}

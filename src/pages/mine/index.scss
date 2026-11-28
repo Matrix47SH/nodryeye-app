@@ -1,0 +1,340 @@
+/* ============================================================
+   Mine - 我的（Apple Health 风格）
+   ============================================================ */
+
+.mine {
+  min-height: 100vh;
+  padding: var(--s-4) var(--s-4) calc(var(--s-7) + env(safe-area-inset-bottom));
+}
+
+/* --- 积分 Hero --- */
+.mine-points {
+  background: var(--brand-gradient);
+  border-radius: var(--r-2xl);
+  padding: var(--s-6) var(--s-5);
+  margin-bottom: var(--s-5);
+  color: #FFFFFF;
+  position: relative;
+  overflow: hidden;
+}
+
+.mine-points-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.mine-points-num {
+  font-size: var(--fs-display);
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-feature-settings: 'tnum';
+}
+
+.mine-points-label {
+  font-size: var(--fs-sm);
+  color: rgba(255, 255, 255, 0.85);
+  margin-top: 4rpx;
+}
+
+.mine-points-today {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.mine-points-today-num {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  color: #FFFFFF;
+  font-feature-settings: 'tnum';
+}
+
+.mine-points-today-label {
+  font-size: var(--fs-xs);
+  color: rgba(255, 255, 255, 0.85);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* --- 分区 --- */
+.mine-section {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  margin-bottom: var(--s-3);
+  overflow: hidden;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+/* --- 绑定码 --- */
+.mine-bind {
+  padding: var(--s-4);
+}
+
+.mine-bind-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.mine-bind-label {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+.mine-bind-count {
+  font-size: var(--fs-xs);
+  color: #0A5C44;
+  font-weight: 600;
+}
+
+.mine-bind-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  height: 112rpx;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--bg-tertiary);
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.98);
+    opacity: 0.8;
+  }
+}
+
+.mine-bind-code-text {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--ink);
+  font-feature-settings: 'tnum';
+}
+
+.mine-bind-copy {
+  font-size: var(--fs-sm);
+  color: #0A5C44;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.mine-bind-hint {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  line-height: 1.55;
+  margin-top: var(--s-2);
+}
+
+.mine-section-title {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: var(--s-3) var(--s-5) var(--s-1);
+}
+
+/* --- 列表行 --- */
+.mine-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3) var(--s-5);
+  min-height: 96rpx;
+  transition: background 0.15s;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:active {
+    background: var(--bg-secondary);
+  }
+
+  &--danger {
+    .mine-row-title {
+      color: var(--health-1);
+    }
+
+    &:active {
+      background: rgba(255, 59, 48, 0.08);
+    }
+  }
+}
+
+.mine-row-left {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex: 1;
+  min-width: 0;
+}
+
+.mine-row-icon {
+  font-size: 40rpx;
+  flex-shrink: 0;
+}
+
+.mine-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mine-row-title {
+  font-size: var(--fs-base);
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.mine-row-desc {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  line-height: 1.4;
+  margin-top: 2rpx;
+}
+
+.mine-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  flex-shrink: 0;
+}
+
+.mine-row-value {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  font-feature-settings: 'tnum';
+}
+
+.mine-row-arrow {
+  font-size: var(--fs-md);
+  color: var(--ink-faint);
+  font-weight: 300;
+}
+
+/* --- 开关 --- */
+.mine-switch {
+  position: relative;
+  width: 96rpx;
+  height: 52rpx;
+  border-radius: var(--r-pill);
+  background: var(--ink-disabled);
+  transition: background 0.2s;
+  flex-shrink: 0;
+
+  &--on {
+    background: var(--health-4);
+
+    .mine-switch-thumb {
+      transform: translateX(44rpx);
+    }
+  }
+}
+
+.mine-switch-thumb {
+  position: absolute;
+  top: 4rpx;
+  left: 4rpx;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s ease;
+}
+
+/* --- 反馈入口 --- */
+.mine-feedback {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  margin-top: var(--s-2);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+
+  &:active {
+    background: var(--bg-secondary);
+  }
+}
+
+.mine-feedback-icon {
+  font-size: 40rpx;
+  flex-shrink: 0;
+}
+
+.mine-feedback-text {
+  flex: 1;
+  font-size: var(--fs-base);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* --- 我的报告（折叠区） --- */
+.mine-row-arrow--open {
+  transform: rotate(90deg);
+}
+
+.mine-reports {
+  padding: 0 var(--s-5) var(--s-3);
+  border-top: 1rpx solid rgba(60, 60, 67, 0.06);
+}
+
+.mine-reports-empty {
+  display: block;
+  padding: var(--s-3) 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+.mine-report-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:active {
+    opacity: var(--press-opacity);
+  }
+}
+
+.mine-report-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mine-report-time {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  font-feature-settings: 'tnum';
+  flex-shrink: 0;
+}

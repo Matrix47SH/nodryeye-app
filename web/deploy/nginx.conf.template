@@ -1,0 +1,150 @@
+# ============================================================
+# 不干眼星球 · nodryeye.zocular.cn nginx 配置
+# （根路径 / = 官网落地页；/app.html + /login.html = 专业人士工作台）
+#
+# ⚠️ CSP 按路径分两档（见下方 map）：
+#    - 官网落地页（/ 与 /index.html）：Trae 导出的**单文件**页面，
+#      样式和脚本全部内联（<style> / style= / <script>），
+#      严格 CSP 会把它们全拦掉 → 页面动效与交互全废（实测 77 条 CSP 报错）。
+#      所以这一档放开 style-src / script-src 的 'unsafe-inline'。
+#    - 专业人士工作台（/app.html /login.html /js /lib /css）：全部是外部
+#      文件，零内联，保持严格 CSP（这里会渲染患者数据，不该放宽）。
+# 域名：nodryeye.zocular.cn
+#
+# 部署位置（服务器 120.26.138.254）：
+#   静态文件  /opt/zocular/nodryeye/dist        → 容器 /usr/share/nginx/nodryeye
+#   本文件    /opt/zocular/nginx/nodryeye.conf → 容器 /etc/nginx/conf.d/nodryeye.conf
+#
+# ⚠️ 本机 nginx 跑在 Docker 容器 zocular-frontend 里（宿主没有 nginx 二进制）。
+#    改完本文件后：docker compose up -d frontend --force-recreate
+#
+# ⚠️ 挂载必须是「单文件」而不是整个 conf.d 目录：
+#    主站的 default.conf 是 COPY 进镜像的（Dockerfile.frontend），
+#    整个目录挂载会把它遮蔽掉 → 主站 500。
+#
+# ⚠️ 上游地址必须与云开发「HTTP 访问服务」的服务路径一致：
+#    云函数 api 的路由表写的是 /api/xxx，而云开发网关会「剥掉」服务路径。
+#    所以服务路径不能叫 /api（会被剥成 /xxx 而匹配不上），
+#    这里用 /dryeye：网关剥掉 /dryeye 后，云函数收到的仍是 /api/xxx。
+#
+# ⚠️ 证书是「三域名合并证书」，cert-name = zocular.cn：
+#    SAN = zocular.cn + www.zocular.cn + nodryeye.zocular.cn（Let's Encrypt, DNS-01）
+#    容器内路径：宿主 /etc/letsencrypt 已挂载到 /etc/nginx/ssl
+# ============================================================
+
+# ------------------------------------------------------------------
+# CSP 分档：官网落地页放开 'unsafe-inline'（内联样式/脚本），工作台保持严格
+# map 必须放在 http 上下文 —— conf.d 就是被 include 进 http 的 ✅
+# ------------------------------------------------------------------
+map $uri $nodryeye_csp {
+    default       "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'";
+    "/"           "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'";
+    "/index.html" "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'";
+}
+
+# ---------- HTTP 80 → HTTPS ----------
+server {
+    listen 80;
+    listen [::]:80;
+    server_name nodryeye.zocular.cn;
+
+    # Let's Encrypt HTTP-01 校验备用路径（当前签发走 DNS-01，不占用 80）
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# ---------- HTTPS 443 ----------
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name nodryeye.zocular.cn;
+
+    # ---------- SSL ----------
+    ssl_certificate     /etc/nginx/ssl/live/zocular.cn/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/live/zocular.cn/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 10m;
+
+    # ---------- 安全响应头 ----------
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Content-Security-Policy $nodryeye_csp always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+
+    root /usr/share/nginx/nodryeye;
+    index index.html;
+    charset utf-8;
+
+    # ---------- 健康检查 ----------
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # ---------- 静态资源 ----------
+    # 用 expires 而不是 add_header，避免覆盖 server 级的安全响应头
+    #
+    # ⚠️ CSS/JS 必须「每次回源校验」而不是长缓存：
+    #    这套文件是直接改源码、脚本发布的，没有内容哈希做 cache busting。
+    #    一旦缓存了旧版（实测 expires 1h 时浏览器仍在跑旧的 login.js），
+    #    部署后的逻辑变更最长 1 小时不生效 —— 表现为「登录后跳错页面」这类
+    #    幽灵 bug，而且本地 curl 全绿也发现不了。
+    #    expires -1 = no-cache + 带 ETag → 浏览器每次条件请求，内容没变回 304，
+    #    流量代价可忽略，换来「部署即生效」。
+    location ~* \.(?:css|js)$ {
+        expires -1;
+        try_files $uri =404;
+    }
+
+    location ~* \.(?:png|jpg|jpeg|gif|svg|ico|woff2?)$ {
+        expires 7d;
+        try_files $uri =404;
+    }
+
+    # ---------- API 反代 ----------
+    # 浏览器 /api/xxx
+    #   → 网关 /dryeye/api/xxx
+    #   → 云开发剥掉服务路径 /dryeye
+    #   → 云函数 api 收到 path=/api/xxx ✅
+    #
+    # 同源转发，浏览器不触发跨域；Authorization 头必须透传
+    location /api/ {
+        proxy_pass https://|UPSTREAM_HOST|/dryeye/api/;
+
+        proxy_ssl_server_name on;
+        proxy_ssl_name     |UPSTREAM_HOST|;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host              $proxy_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Authorization      $http_authorization;
+
+        proxy_connect_timeout 10s;
+        proxy_send_timeout    30s;
+        proxy_read_timeout    30s;
+
+        # 云函数返回的错误码不要被 nginx 改写成 502
+        proxy_intercept_errors off;
+    }
+
+    # ---------- 页面路由 ----------
+    # 根路径 / = 官网落地页（index.html，单页 + 锚点）
+    # 专业人士工作台在 /app.html + /login.html，用的是哈希路由(#/dashboard)，
+    # 不需要服务端 SPA 回退；未知路径一律 404（避免爬虫吃到软 404）。
+    location / {
+        expires -1;
+        try_files $uri $uri/ =404;
+    }
+}

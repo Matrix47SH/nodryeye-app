@@ -1,0 +1,188 @@
+/* ============================================================
+   Dashboard - 横屏症状热力图
+   聚合在服务端，客户端只渲染
+   ============================================================ */
+
+.dashboard {
+  background: var(--bg);
+  min-height: 100vh;
+  padding-top: var(--s-5);
+}
+
+/* --- 标题区 --- */
+.db-head {
+  padding: 0 var(--s-4) var(--s-4);
+}
+
+.db-eyebrow {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  letter-spacing: 0.32em;
+  margin-bottom: var(--s-2);
+  font-weight: 500;
+}
+
+.db-title {
+  display: block;
+  margin-bottom: var(--s-2);
+}
+
+.db-sub {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+}
+
+/* --- 范围切换 --- */
+.db-range-tabs {
+  display: flex;
+  gap: var(--s-2);
+  padding: 0 var(--s-4) var(--s-4);
+}
+
+.db-range-tab {
+  flex: 1;
+  padding: var(--s-2) var(--s-3);
+  text-align: center;
+  background: var(--bg-card);
+  border-radius: var(--r-pill);
+  transition: transform var(--press-duration) var(--press-ease),
+              opacity var(--press-duration) var(--press-ease),
+              background-color 0.2s ease;
+
+  &:active {
+    transform: scale(var(--press-scale));
+    opacity: var(--press-opacity);
+  }
+
+  &--active {
+    background: var(--ink);
+
+    .db-range-tab-text {
+      color: #FFFFFF;
+    }
+  }
+}
+
+.db-range-tab-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+  letter-spacing: 0.04em;
+  transition: color 0.2s ease;
+}
+
+/* --- 热力图容器 --- */
+.db-heat {
+  padding: 0 var(--s-4) var(--s-4);
+  width: 100%;
+}
+
+/* --- 统计 --- */
+.db-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-5);
+  margin: 0 var(--s-4) var(--s-4);
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.db-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.db-stat-num {
+  font-size: 48rpx;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-feature-settings: 'tnum';
+}
+
+.db-stat-label {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  letter-spacing: 0.12em;
+}
+
+.db-stat-sep {
+  width: 1rpx;
+  height: 48rpx;
+  background: rgba(60, 60, 67, 0.12);
+}
+
+/* --- 图例 --- */
+.db-legend {
+  margin: 0 var(--s-4) var(--s-6);
+  padding: var(--s-5);
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.db-legend-title {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  letter-spacing: 0.12em;
+  margin-bottom: var(--s-3);
+  font-weight: 500;
+}
+
+.db-legend-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+
+.db-legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.db-legend-dot {
+  width: 24rpx;
+  height: 24rpx;
+  border-radius: 4rpx;
+  flex-shrink: 0;
+}
+
+.db-legend-bar {
+  width: 8rpx;
+  height: 24rpx;
+  border-radius: 2rpx;
+  flex-shrink: 0;
+}
+
+.db-legend-text {
+  font-size: var(--fs-xs);
+  color: var(--ink-secondary);
+  letter-spacing: 0.04em;
+}
+
+.db-divider {
+  height: 1rpx;
+  background: rgba(60, 60, 67, 0.08);
+  margin: var(--s-4) 0;
+}
+
+.db-hint {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  letter-spacing: 0.08em;
+  margin-top: var(--s-3);
+  text-align: center;
+  opacity: 0.7;
+}
+

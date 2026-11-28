@@ -1,0 +1,307 @@
+/* ============================================================
+   Doctor Home - 医生端工作台
+   ============================================================ */
+
+.dh {
+  min-height: 100vh;
+  padding: var(--s-4) var(--s-4) calc(var(--s-7) + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+
+/* --- 头部 --- */
+.dh-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) 0 var(--s-5);
+}
+
+.dh-head-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.dh-eyebrow {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: #0A5C44;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: var(--s-2);
+}
+
+.dh-greeting {
+  display: block;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.dh-sub {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  margin-top: 4rpx;
+}
+
+.dh-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0A5C44 0%, #147D5E 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+}
+
+.dh-avatar-text {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+/* --- 指标卡 --- */
+.dh-metrics {
+  display: flex;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+
+.dh-metric {
+  flex: 1;
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.98);
+    opacity: 0.85;
+  }
+
+  &--accent {
+    background: linear-gradient(135deg, #0A5C44 0%, #147D5E 100%);
+    color: #FFFFFF;
+
+    .dh-metric-num {
+      color: #FFFFFF;
+    }
+
+    .dh-metric-label {
+      color: rgba(255, 255, 255, 0.82);
+    }
+  }
+}
+
+.dh-metric-num {
+  display: block;
+  font-size: var(--fs-xxl);
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-feature-settings: 'tnum';
+}
+
+.dh-metric-label {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  margin-top: var(--s-1);
+}
+
+/* --- 卡片 --- */
+.dh-card {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.dh-card-title {
+  display: block;
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dh-card-sub {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  margin-top: 2rpx;
+  margin-bottom: var(--s-3);
+}
+
+/* --- 依从性 --- */
+.dh-adherence-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.dh-adherence-label-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  flex: 0 0 120rpx;
+}
+
+.dh-adherence-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 4rpx;
+}
+
+.dh-adherence-label {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+.dh-adherence-bar-bg {
+  flex: 1;
+  height: 16rpx;
+  border-radius: var(--r-pill);
+  background: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.dh-adherence-bar {
+  height: 100%;
+  border-radius: var(--r-pill);
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dh-adherence-count {
+  flex: 0 0 56rpx;
+  text-align: right;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink);
+  font-feature-settings: 'tnum';
+}
+
+/* --- 高发时段柱状 --- */
+.dh-slots {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-3);
+  height: 180rpx;
+}
+
+.dh-slot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+}
+
+.dh-slot-bar-bg {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.dh-slot-bar {
+  width: 100%;
+  max-width: 56rpx;
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  background: linear-gradient(180deg, #34C759 0%, #0A5C44 100%);
+  transition: height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dh-slot-count {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 6rpx;
+  font-feature-settings: 'tnum';
+}
+
+.dh-slot-label {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  margin-top: 2rpx;
+}
+
+/* --- 快捷入口 --- */
+.dh-actions {
+  margin-top: var(--s-2);
+}
+
+.dh-action {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.dh-action-icon {
+  font-size: 36rpx;
+  line-height: 1;
+}
+
+.dh-action-text {
+  flex: 1;
+  font-size: var(--fs-base);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.dh-action-arrow {
+  font-size: var(--fs-md);
+  color: var(--ink-faint);
+}
+
+/* --- 底部方案数 --- */
+.dh-plan {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--s-2);
+  padding: var(--s-4) 0;
+}
+
+.dh-plan-num {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  color: #0A5C44;
+  font-feature-settings: 'tnum';
+}
+
+.dh-plan-label {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}

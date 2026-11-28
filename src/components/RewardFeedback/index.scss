@@ -1,0 +1,77 @@
+.rwd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-5) 0;
+}
+
+.rwd-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rwd-circle {
+  width: 140rpx;
+  height: 140rpx;
+  border-radius: 50%;
+  border: 6rpx solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rwd-tick {
+  width: 56rpx;
+  height: 28rpx;
+  border-left: 7rpx solid;
+  border-bottom: 7rpx solid;
+  border-radius: 2rpx;
+  transform: rotate(-45deg) translate(4rpx, -8rpx);
+  stroke-dasharray: 48;
+  stroke-dashoffset: 0;
+}
+
+/* --- 积分飞入 --- */
+.rwd-points {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  animation: fly-up var(--motion-duration-slow) var(--motion-ease) both;
+}
+
+.rwd-points-num {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-feature-settings: 'tnum';
+}
+
+.rwd-points-label {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+/* --- 连续天数徽章 --- */
+.rwd-streak {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: 10rpx var(--s-4);
+  border-radius: var(--r-pill);
+  background: var(--brand-soft);
+}
+
+.rwd-streak-num {
+  font-size: var(--fs-md);
+  font-weight: 800;
+  color: var(--brand-deep);
+  font-feature-settings: 'tnum';
+}
+
+.rwd-streak-label {
+  font-size: var(--fs-xs);
+  color: var(--brand-deep);
+  font-weight: 600;
+}

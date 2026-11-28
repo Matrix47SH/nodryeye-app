@@ -1,0 +1,40 @@
+{
+  "envId": "cloud1-d0gvqdxr91c6cf63c",
+  "functions": [
+    {
+      "name": "patient",
+      "timeout": 10,
+      "memorySize": 256,
+      "runtime": "Nodejs16.13",
+      "description": "患者端统一入口（action 路由）"
+    },
+    {
+      "name": "doctor",
+      "timeout": 10,
+      "memorySize": 256,
+      "runtime": "Nodejs16.13",
+      "description": "医生端统一入口（action 路由）"
+    },
+    {
+      "name": "settleDayStatus",
+      "timeout": 30,
+      "memorySize": 256,
+      "runtime": "Nodejs16.13",
+      "description": "每日结算日状态（定时触发）"
+    },
+    {
+      "name": "generateWeekly",
+      "timeout": 30,
+      "memorySize": 256,
+      "runtime": "Nodejs16.13",
+      "description": "每周生成周报（定时触发）"
+    },
+    {
+      "name": "ops",
+      "timeout": 30,
+      "memorySize": 256,
+      "runtime": "Nodejs16.13",
+      "description": "临时运维入口（发布前删除）"
+    }
+  ]
+}

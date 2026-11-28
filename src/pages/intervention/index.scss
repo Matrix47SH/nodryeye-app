@@ -1,0 +1,461 @@
+/* ============================================================
+   Intervention - 干预记录（Apple Health 风格）
+   ============================================================ */
+
+.iv-head {
+  padding: var(--s-5) 0 var(--s-5);
+}
+
+.iv-eyebrow {
+  display: block;
+  margin-bottom: var(--s-2);
+}
+
+.iv-title {
+  display: block;
+  font-size: var(--fs-xxl);
+  letter-spacing: -0.02em;
+  margin-bottom: var(--s-3);
+}
+
+.iv-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 16rpx;
+  background: rgba(52, 199, 89, 0.12);
+  border-radius: var(--r-pill);
+}
+
+.iv-slot-dot {
+  width: 6rpx;
+  height: 6rpx;
+  border-radius: 50%;
+  background: #34C759;
+}
+
+.iv-slot-text {
+  font-size: var(--fs-sm);
+  color: var(--green-ink);
+  font-weight: 500;
+}
+
+/* --- 卡片 --- */
+.iv-card {
+  padding: var(--s-5);
+  margin-bottom: var(--s-3);
+}
+
+.iv-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: var(--s-4);
+  padding-bottom: var(--s-3);
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+}
+
+/* + 自定义：独立一行（需求 4），橙色虚线框突出 */
+.iv-add-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+  border: 2rpx dashed var(--accent-orange);
+  border-radius: var(--r-lg);
+  background: var(--accent-orange-soft);
+  transition: transform var(--press-duration) var(--press-ease),
+              opacity var(--press-duration) var(--press-ease);
+
+  &:active {
+    transform: scale(var(--press-scale));
+    opacity: var(--press-opacity);
+  }
+}
+
+.iv-add-icon {
+  position: relative;
+  width: 48rpx;
+  height: 48rpx;
+  flex-shrink: 0;
+  border-radius: var(--r-md);
+  background: var(--accent-orange);
+}
+
+.iv-add-plus-h,
+.iv-add-plus-v {
+  position: absolute;
+  background: #ffffff;
+  border-radius: 4rpx;
+}
+
+.iv-add-plus-h {
+  left: 10rpx;
+  top: 20rpx;
+  width: 28rpx;
+  height: 8rpx;
+}
+
+.iv-add-plus-v {
+  left: 20rpx;
+  top: 10rpx;
+  width: 8rpx;
+  height: 28rpx;
+}
+
+.iv-add-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.iv-add-text {
+  display: block;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--accent-orange-deep);
+}
+
+.iv-add-sub {
+  display: block;
+  margin-top: 4rpx;
+  font-size: var(--fs-xs);
+  color: var(--orange-ink);
+}
+
+/* 弹窗内类别选择（需求 5） */
+.iv-dialog-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 var(--s-3);
+}
+
+.iv-dialog-cat-pill {
+  padding: 10rpx 24rpx;
+  border-radius: var(--r-pill);
+  border: 2rpx solid var(--line);
+  background: var(--bg);
+
+  &--on {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+
+    .iv-dialog-cat-pill-text {
+      color: var(--moss-deep);
+      font-weight: 600;
+    }
+  }
+}
+
+.iv-dialog-cat-pill-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+/* --- 分类卡片 2x2 --- */
+.iv-cats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+}
+
+.iv-cat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 140rpx;
+  padding: var(--s-4);
+  background: var(--bg-secondary);
+  border-radius: var(--r-lg);
+  transition: all 0.2s ease;
+  border: 2rpx solid transparent;
+  gap: 6rpx;
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+.iv-cat-icon {
+  font-size: 36rpx;
+}
+
+.iv-cat-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* --- 项目选择 --- */
+.iv-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.iv-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-4);
+  background: var(--bg-secondary);
+  border-radius: var(--r-md);
+  transition: all 0.2s ease;
+  border: 2rpx solid transparent;
+
+  &:active {
+    transform: scale(0.99);
+  }
+}
+
+.iv-cell-text {
+  font-size: var(--fs-base);
+  color: var(--ink);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.iv-cell-mark {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  border: 1.5rpx solid rgba(60, 60, 67, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  &--on {
+    background: #FFFFFF;
+    border-color: #FFFFFF;
+  }
+}
+
+.iv-cell-mark-tick {
+  font-size: 18rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* --- 计数 + 时长 --- */
+.iv-stepper-wrap,
+.iv-duration-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-4) 0;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+}
+
+.iv-duration-wrap {
+  border-bottom: none;
+}
+
+.iv-stepper-label {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.iv-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+
+.iv-stepper-btn {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: var(--bg-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+
+  &:active {
+    background: var(--bg-tertiary);
+    transform: scale(0.92);
+  }
+
+  &--disabled {
+    opacity: 0.3;
+    pointer-events: none;
+  }
+}
+
+.iv-stepper-sign {
+  font-size: 32rpx;
+  color: var(--ink);
+  font-weight: 300;
+}
+
+.iv-stepper-value {
+  font-size: var(--fs-xxl);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  min-width: 60rpx;
+  text-align: center;
+  font-feature-settings: 'tnum';
+}
+
+.iv-duration-input {
+  width: 200rpx;
+  text-align: right;
+  font-size: var(--fs-md);
+  color: var(--ink);
+  font-weight: 600;
+  background: transparent;
+}
+
+/* --- 底部 --- */
+.iv-footer {
+  margin-top: var(--s-5);
+}
+
+/* ============================================================
+   完成态
+   ============================================================ */
+
+.iv-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: var(--s-8);
+  text-align: center;
+}
+
+.iv-done-mark {
+  margin-bottom: var(--s-5);
+}
+
+.iv-done-mark-circle {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  border: 2.5rpx solid var(--health-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iv-done-mark-tick {
+  width: 36rpx;
+  height: 18rpx;
+  border-left: 2.5rpx solid var(--health-4);
+  border-bottom: 2.5rpx solid var(--health-4);
+  transform: rotate(-45deg) translate(2rpx, -6rpx);
+}
+
+.iv-done-title {
+  font-size: var(--fs-xxl);
+  margin-top: var(--s-3);
+  margin-bottom: var(--s-2);
+}
+
+.iv-done-card {
+  width: 100%;
+  margin-top: var(--s-6);
+  text-align: left;
+}
+
+.iv-done-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--s-3) 0;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.iv-done-label {
+  color: var(--ink-muted);
+}
+
+.iv-done-value {
+  font-size: var(--fs-base);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.iv-done-points {
+  margin-top: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.iv-done-points-num {
+  font-size: var(--fs-xxl);
+  font-weight: 700;
+  color: var(--brand);
+  font-feature-settings: 'tnum';
+  letter-spacing: -0.02em;
+}
+
+.iv-done-actions {
+  width: 100%;
+  margin-top: var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+/* --- 弹窗 --- */
+.iv-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(60, 60, 67, 0.4);
+  backdrop-filter: blur(20rpx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: var(--s-5);
+}
+
+.iv-dialog {
+  width: 100%;
+  background: var(--bg-card);
+  border-radius: var(--r-2xl);
+  padding: var(--s-6);
+  box-shadow: 0 16rpx 48rpx rgba(0, 0, 0, 0.15);
+}
+
+.iv-dialog-title {
+  margin-top: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.iv-dialog-cat {
+  margin-bottom: var(--s-4);
+}
+
+.iv-dialog-input {
+  width: 100%;
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--fs-base);
+  color: var(--ink);
+  background: var(--bg-secondary);
+  border-radius: var(--r-md);
+  margin-bottom: var(--s-5);
+  box-sizing: border-box;
+}
+
+.iv-dialog-actions {
+  display: flex;
+  gap: var(--s-3);
+}
+
+.iv-dialog-actions .btn {
+  flex: 1;
+}

@@ -1,0 +1,21 @@
+给 Codex 的话（直接复制下面整段发给它）
+==================================================
+
+请读取并执行这份任务书：
+/Users/yinyuexiaozhuli/Documents/TRAEWORK/6ac21ea7d62f5fed9394f36d/dryeye-app/web/deploy/CODEX-TASK.md
+
+任务是在服务器 120.26.138.254 上部署「不干眼星球 · 医生端工作台」到域名 nodryeye.zocular.cn。
+
+要点提醒：
+- DNS 已配好并生效，不需要再动 DNS
+- 服务器上已有 zocular.cn / www.zocular.cn 品牌站，必须完全不受影响
+- 只新增 /etc/nginx/conf.d/nodryeye.conf，不要修改任何现有 nginx 配置
+- 先只读探测现状，再动手；每步改完跑 nginx -t
+- 证书用 Let's Encrypt 一次签三个域名（zocular.cn / www.zocular.cn / nodryeye.zocular.cn）
+- 有一步需要我在控制台开通「云开发 HTTP 网关」拿到域名才能完成：
+  proxy_pass 的上游地址。先把能做的做完，proxy_pass 那行留占位符并告诉我。
+- 完成后请贴出 7 项验证的实际输出，并确认主站仍正常
+
+服务器登录方式：root@120.26.138.254（如果密钥路径不同请告诉我怎么用）
+
+==================================================

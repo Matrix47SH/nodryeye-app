@@ -1,0 +1,100 @@
+/* ============================================================
+   Splash - 开屏图文引导页（swiper 多屏）
+   ============================================================ */
+
+.splash {
+  position: relative;
+  height: 100vh;
+  background: var(--brand-deep);
+  overflow: hidden;
+}
+
+/* 加载占位 */
+.splash--loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splash-brand {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: 0.08em;
+}
+
+.splash-swiper {
+  width: 100%;
+  height: 100%;
+}
+
+.splash-slide {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.splash-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.splash-bg--fallback {
+  background: var(--brand-gradient);
+}
+
+/* 文字区压暗，保证白字可读 */
+.splash-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 55%;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.45) 100%);
+}
+
+.splash-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(240rpx + var(--safe-bottom));
+  padding: 0 var(--s-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.splash-title {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+
+.splash-subtitle {
+  font-size: var(--fs-base);
+  color: rgba(255, 255, 255, 0.88);
+  line-height: 1.5;
+}
+
+/* 最后一屏的「开始使用」按钮 */
+.splash-cta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(80rpx + var(--safe-bottom));
+  padding: 0 var(--s-8);
+}
+
+.splash-cta-btn {
+  width: 100%;
+}
+
+.splash-cta-text {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: #FFFFFF;
+}

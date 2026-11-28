@@ -1,0 +1,675 @@
+/* ===========================================================
+   不干眼星球 · 移动端原生应用设计系统 v0.2.2
+   核心原则：
+   1. 大触摸目标（≥88rpx）+ 触感反馈（scale 0.97 + opacity）
+   2. 底部固定操作栏（移动应用标配）
+   3. 手势友好（横向滑动、长按删除）
+   4. 状态过渡动画（cubic-bezier 0.4）
+   5. Safe Area 完美适配
+   =========================================================== */
+
+/* 变量必须挂在 page 上：微信小程序 WXSS 的根节点是 <page>，
+   官方支持的选择器列表不含 :root，只写 :root 会导致全部变量失效
+   （间距/圆角/字号/背景一起坍塌）。保留 :root 兼容 H5 端。 */
+page,
+:root {
+  /* --- 背景层 --- */
+  --bg: #F2F2F7;          /* iOS 系统灰背景 */
+  --bg-card: #FFFFFF;     /* 卡片白 */
+  --bg-secondary: #FFFFFF; /* 次级（也是白色，但有分割）*/
+  --bg-tertiary: #EFEFF4;
+
+  /* --- 文字（iOS 系统色）--- */
+  --ink: #000000;          /* 主文字 */
+  --ink-secondary: #3C3C43;
+  --ink-muted: #8E8E93;    /* iOS 次要灰 */
+  --ink-faint: #C7C7CC;
+  --ink-soft: #5E5E63;     /* 比 muted 深一档的次要文字 */
+  --ink-disabled: #D1D1D6;
+
+  /* --- 分隔线 --- */
+  --line: rgba(60, 60, 67, 0.12);
+
+  /* --- 语义状态色 --- */
+  --success: #2E7D52;
+  --success-soft: #E6F2EB;
+  --warning: #B4690E;
+  --warning-soft: #FBF0E2;
+  --danger: #D70015;
+  --danger-soft: #FDEBEC;
+  --info: #007AFF;
+  --info-soft: #E8F2FF;
+
+  /* --- 强调色补充 --- */
+  --orange: #E64980;
+  --orange-soft: #FFF7E6;
+  --orange-ink: #8A5A00;
+  --green-ink: #1F8A4E;
+
+  /* --- 苔绿（次级强调，与主品牌绿区分）--- */
+  --moss-deep: #3D6B57;
+  --moss-soft: #E6EFEA;
+
+  /* --- 凹陷面（进度条底槽等）--- */
+  --bg-secondary-muted: #E9E9EE;
+
+  /* --- Apple Health 渐变色（数据可视化用，不做品牌色）--- */
+  --health-1: #FF3B30;
+  --health-2: #FF9500;
+  --health-3: #FFCC00;
+  --health-4: #34C759;
+  --health-5: #5AC8FA;
+
+  /* --- 品牌主色：深墨绿 ---
+     与医生端网页工作台（nodryeye.zocular.cn）同一套色，
+     两个端一眼可辨为同一产品。
+     绿=专业/医疗可信，橙=数据/提醒的强调色。 */
+  --brand: #0A5C44;
+  --brand-deep: #063D2E;
+  --brand-mid: #084A38;
+  --brand-active: #084A38;
+  --brand-soft: #E8F1EE;
+  --brand-soft-strong: #D3E4DE;
+
+  /* --- 强调色：暖橙 ---
+     只用于数据可视化（图表/热力图/进度条）与提醒，
+     不做主 CTA —— 避免与主色抢注意力。 */
+  --accent-orange: #FF9500;
+  --accent-orange-deep: #E07B00;
+  --accent-orange-soft: #FFF3E0;
+
+  /* --- 品牌渐变（头像等点缀位）--- */
+  --brand-gradient: linear-gradient(135deg, #0A5C44 0%, #063D2E 100%);
+
+  /* --- 干预横条配色 ---
+     注意：实际热力图干预色在 src/utils/heatmap.ts 的 INTERVENTION_COLORS，
+     这里是给纯 CSS 场景预留的同色系别名，两处保持一致。 */
+  --intv-drug: #8A8A8A;
+  --intv-device: #A8BFB6;
+  --intv-home: #8B6F4E;
+  --intv-self: #5C7A6F;
+
+  /* --- 间距 --- */
+  --s-1: 4rpx;
+  --s-2: 8rpx;
+  --s-3: 12rpx;
+  --s-4: 16rpx;
+  --s-5: 20rpx;
+  --s-6: 24rpx;
+  --s-7: 32rpx;
+  --s-8: 48rpx;
+  --s-9: 64rpx;
+
+  /* --- 圆角（iOS 风）--- */
+  --r-sm: 8rpx;
+  --r-md: 12rpx;
+  --r-lg: 16rpx;
+  --r-xl: 20rpx;
+  --r-2xl: 28rpx;
+  --r-pill: 999rpx;
+
+  /* --- 字号（iOS HIG）--- */
+  --fs-xs: 22rpx;
+  --fs-sm: 26rpx;
+  --fs-base: 30rpx;
+  --fs-md: 34rpx;
+  --fs-lg: 42rpx;
+  --fs-xl: 56rpx;
+  --fs-xxl: 80rpx;
+  --fs-display: 100rpx;
+
+  /* --- 阴影（iOS 风）--- */
+  --shadow-sm: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 12rpx 32rpx rgba(0, 0, 0, 0.08);
+
+  /* --- 触感 --- */
+  --press-scale: 0.97;
+  --press-opacity: 0.7;
+  --press-duration: 120ms;
+  --press-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* --- 底部安全区 --- */
+  --safe-bottom: env(safe-area-inset-bottom);
+
+  /* --- 动效 --- */
+  --motion-duration-fast: 180ms;
+  --motion-duration: 300ms;
+  --motion-duration-slow: 700ms;
+  --motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ===========================================================
+   动效关键帧（统一在 app.scss，避免散落各页）
+   =========================================================== */
+
+/* 打卡完成对勾：描边生长 */
+@keyframes draw-tick {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 完成圆圈：scale 0.6 → 1，带回弹 */
+@keyframes pop-circle {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* 积分飞入：向上位移 + 淡出 */
+@keyframes fly-up {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  30% {
+    transform: translateY(-18rpx) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-64rpx) scale(0.85);
+    opacity: 0;
+  }
+}
+
+/* 连续天数徽章：落下 + 轻微旋转 */
+@keyframes badge-drop {
+  0% {
+    transform: translateY(-24rpx) rotate(-12deg) scale(0.8);
+    opacity: 0;
+  }
+  55% {
+    transform: translateY(4rpx) rotate(3deg) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) rotate(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* 热力图格子更新：白 → 目标色 */
+@keyframes cell-flash {
+  0% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 数字滚动 */
+@keyframes count-flip {
+  0% {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* 轻微呼吸（提示元素） */
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* 动效工具类 */
+.motion-pop {
+  animation: pop-circle var(--motion-duration) var(--motion-ease-back) both;
+}
+
+.motion-tick {
+  animation: draw-tick var(--motion-duration) var(--motion-ease) both;
+}
+
+.motion-badge {
+  animation: badge-drop 520ms var(--motion-ease-back) both;
+}
+
+.motion-cell {
+  animation: cell-flash var(--motion-duration) ease-out both;
+}
+
+.motion-count {
+  animation: count-flip var(--motion-duration) var(--motion-ease) both;
+}
+
+/* --- 大字模式 --- */
+.font-scale-large {
+  --fs-xs: 28rpx;
+  --fs-sm: 32rpx;
+  --fs-base: 36rpx;
+  --fs-md: 40rpx;
+  --fs-lg: 50rpx;
+  --fs-xl: 64rpx;
+  --fs-xxl: 96rpx;
+  --fs-display: 120rpx;
+}
+
+page {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif;
+  font-size: var(--fs-base);
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===========================================================
+   通用触感反馈（关键！）
+   所有可交互元素都应该有按压反馈
+   =========================================================== */
+
+.tappable {
+  position: relative;
+  transition: transform var(--press-duration) var(--press-ease),
+              opacity var(--press-duration) var(--press-ease);
+
+  &:active {
+    transform: scale(var(--press-scale));
+    opacity: var(--press-opacity);
+  }
+}
+
+/* ===========================================================
+   排版
+   =========================================================== */
+
+.t-eyebrow {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.t-section {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.t-title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.t-display {
+  font-size: var(--fs-display);
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-feature-settings: 'tnum';
+}
+
+.t-big {
+  font-size: var(--fs-xxl);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.t-body {
+  font-size: var(--fs-base);
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+
+.t-caption {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+.t-label {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.t-num {
+  font-feature-settings: 'tnum';
+}
+
+/* ===========================================================
+   页面布局（移动端原生应用）
+   =========================================================== */
+
+.page {
+  min-height: 100vh;
+  padding: 0 var(--s-4) calc(120rpx + var(--safe-bottom)); /* 底部留出固定操作栏空间 */
+  background: var(--bg);
+}
+
+/* 页面顶部固定头部（iOS 风：标题栏） */
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-4) var(--s-4) var(--s-3);
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.page-header-title {
+  font-size: var(--fs-xxl);
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+}
+
+.page-header-back {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: rgba(120, 120, 128, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* 底部固定操作栏（移动应用标配） */
+.action-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: var(--s-4) var(--s-4) calc(var(--s-4) + var(--safe-bottom));
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20rpx);
+  border-top: 1rpx solid rgba(60, 60, 67, 0.08);
+  z-index: 100;
+}
+
+/* ===========================================================
+   卡片（iOS 风：大圆角 + 轻阴影）
+   =========================================================== */
+
+.card {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-hero {
+  background: var(--brand-gradient);
+  border-radius: var(--r-2xl);
+  padding: var(--s-6) var(--s-5);
+  margin-bottom: var(--s-4);
+  color: #FFFFFF;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+.card-section {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  margin-bottom: var(--s-3);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ===========================================================
+   列表行（iOS 设置风格）
+   =========================================================== */
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-4);
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+  min-height: 88rpx;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &__left {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    flex: 1;
+  }
+
+  &__icon {
+    width: 56rpx;
+    height: 56rpx;
+    border-radius: var(--r-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28rpx;
+    flex-shrink: 0;
+  }
+
+  &__title {
+    font-size: var(--fs-base);
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  &__value {
+    font-size: var(--fs-base);
+    color: var(--ink-muted);
+    font-feature-settings: 'tnum';
+  }
+}
+
+/* ===========================================================
+   健康度色卡
+   =========================================================== */
+
+.health-1 { color: var(--health-1); }
+.health-2 { color: var(--health-2); }
+.health-3 { color: var(--health-3); }
+.health-4 { color: var(--health-4); }
+.health-5 { color: var(--health-5); }
+
+.bg-health-1 { background: var(--health-1); }
+.bg-health-2 { background: var(--health-2); }
+.bg-health-3 { background: var(--health-3); }
+.bg-health-4 { background: var(--health-4); }
+.bg-health-5 { background: var(--health-5); }
+
+/* ===========================================================
+   圆环进度
+   =========================================================== */
+
+.ring {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring__center {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring__num {
+  font-size: var(--fs-xxl);
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+  font-feature-settings: 'tnum';
+}
+
+.ring__unit {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: -4rpx;
+}
+
+/* ===========================================================
+   标签
+   =========================================================== */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  padding: 6rpx 16rpx;
+  border-radius: var(--r-pill);
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+
+  &--green {
+    background: rgba(52, 199, 89, 0.15);
+    color: var(--green-ink);
+  }
+
+  &--red {
+    background: rgba(255, 59, 48, 0.12);
+    color: var(--danger);
+  }
+
+  &--blue {
+    background: rgba(90, 200, 250, 0.15);
+    color: var(--info);
+  }
+}
+
+/* ===========================================================
+   按钮（iOS 风：大尺寸 + 触感反馈）
+   =========================================================== */
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 96rpx;          /* iOS HIG：≥88rpx */
+  border-radius: var(--r-pill);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  border: none;
+  padding: 0 var(--s-7);
+  transition: transform var(--press-duration) var(--press-ease),
+              opacity var(--press-duration) var(--press-ease),
+              background-color 0.2s ease;
+
+  &::after {
+    border: none;
+  }
+
+  &-primary {
+    background: var(--brand);
+    color: #FFFFFF;
+
+    &:active {
+      background: var(--brand-deep);
+      transform: scale(var(--press-scale));
+      opacity: var(--press-opacity);
+    }
+
+    &[disabled] {
+      background: var(--ink-disabled);
+      color: #FFFFFF;
+      opacity: 0.5;
+    }
+  }
+
+  &-ink {
+    background: var(--ink);
+    color: #FFFFFF;
+
+    &:active {
+      transform: scale(var(--press-scale));
+      opacity: var(--press-opacity);
+    }
+  }
+
+  &-secondary {
+    background: var(--bg-tertiary);
+    color: var(--ink);
+
+    &:active {
+      background: rgba(120, 120, 128, 0.16);
+    }
+  }
+
+  &-ghost {
+    background: transparent;
+    color: var(--brand);
+  }
+
+  &-block {
+    width: 100%;
+  }
+}
+
+/* ===========================================================
+   通用工具
+   =========================================================== */
+
+.flex { display: flex; }
+.flex-col { display: flex; flex-direction: column; }
+.flex-center { display: flex; align-items: center; justify-content: center; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.flex-1 { flex: 1; }
+.gap-1 { gap: var(--s-1); }
+.gap-2 { gap: var(--s-2); }
+.gap-3 { gap: var(--s-3); }
+.gap-4 { gap: var(--s-4); }
+.mt-2 { margin-top: var(--s-2); }
+.mt-3 { margin-top: var(--s-3); }
+.mt-4 { margin-top: var(--s-4); }
+.mb-2 { margin-bottom: var(--s-2); }
+.mb-3 { margin-bottom: var(--s-3); }
+.mb-4 { margin-bottom: var(--s-4); }
+
+/* 触感反馈 */
+.tap {
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+}

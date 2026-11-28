@@ -1,0 +1,292 @@
+/* ============================================
+   Feedback - 反馈与需求页
+   双页签：需求墙 / 反馈表单
+   BEM 命名 · 使用项目 CSS 变量
+   ============================================ */
+
+.feedback {
+  min-height: 100vh;
+  padding: var(--s-4);
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom));
+  background: var(--bg-secondary);
+}
+
+/* --- 页签切换 --- */
+.feedback-tabs {
+  display: flex;
+  background: var(--bg);
+  border-radius: var(--r-pill);
+  border: 1rpx solid var(--line);
+  overflow: hidden;
+  margin-bottom: var(--s-4);
+}
+
+.feedback-tab {
+  flex: 1;
+  padding: 16rpx 0;
+  font-size: var(--fs-base);
+  color: var(--ink-secondary);
+  text-align: center;
+  transition: background 0.15s, color 0.15s;
+
+  &--active {
+    background: var(--brand);
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+}
+
+/* --- 空状态 --- */
+.feedback-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-7) var(--s-4);
+  color: var(--ink-muted);
+}
+
+.feedback-empty-icon {
+  font-size: 80rpx;
+  margin-bottom: var(--s-3);
+}
+
+.feedback-empty-text {
+  font-size: var(--fs-base);
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* --- 需求列表 --- */
+.feedback-requests {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.feedback-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+}
+
+.feedback-feature-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.feedback-feature-header {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  margin-bottom: 8rpx;
+}
+
+.feedback-feature-title {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.feedback-feature-desc {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* --- 状态徽标 --- */
+.feedback-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2rpx 16rpx;
+  border-radius: var(--r-pill);
+  flex-shrink: 0;
+}
+
+.feedback-badge-text {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.feedback-badge--candidate {
+  background: var(--bg-secondary-muted);
+
+  .feedback-badge-text {
+    color: var(--ink-muted);
+  }
+}
+
+.feedback-badge--developing {
+  background: var(--orange-soft);
+
+  .feedback-badge-text {
+    color: var(--orange-ink);
+  }
+}
+
+.feedback-badge--launched {
+  background: var(--brand-soft);
+
+  .feedback-badge-text {
+    color: var(--moss-deep);
+  }
+}
+
+/* --- 投票按钮 --- */
+.feedback-vote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+  padding: var(--s-2);
+  border-radius: var(--r-md);
+  flex-shrink: 0;
+  min-width: 80rpx;
+  transition: background 0.15s;
+
+  &:active {
+    background: var(--brand-soft);
+  }
+
+  &--active {
+    .feedback-vote-icon {
+      color: var(--orange);
+    }
+
+    .feedback-vote-count {
+      color: var(--orange);
+    }
+  }
+}
+
+.feedback-vote-icon {
+  font-size: var(--fs-lg);
+  color: var(--ink-disabled);
+  line-height: 1;
+}
+
+.feedback-vote-count {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+/* --- 反馈表单 --- */
+.feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.feedback-form-section {
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+}
+
+.feedback-form-label {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: var(--s-2);
+}
+
+.feedback-form-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--s-2);
+}
+
+.feedback-form-counter {
+  font-size: var(--fs-xs);
+  color: var(--ink-disabled);
+}
+
+/* --- 类型胶囊 --- */
+.feedback-form-types {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.feedback-form-type {
+  padding: 12rpx 32rpx;
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+  background: var(--bg-secondary);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-pill);
+  transition: all 0.15s;
+
+  &--active {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--moss-deep);
+    font-weight: 600;
+  }
+}
+
+/* --- 文本输入 --- */
+.feedback-form-textarea {
+  width: 100%;
+  min-height: 200rpx;
+  font-size: var(--fs-base);
+  color: var(--ink);
+  line-height: 1.6;
+  padding: 0;
+}
+
+.feedback-form-input {
+  width: 100%;
+  min-height: 80rpx;
+  font-size: var(--fs-base);
+  color: var(--ink);
+  line-height: 1.6;
+  padding: 0;
+}
+
+.feedback-form-placeholder {
+  color: var(--ink-disabled);
+  font-size: var(--fs-sm);
+}
+
+/* --- 提交按钮 --- */
+.feedback-form-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  background: var(--brand);
+  border-radius: var(--r-md);
+  transition: background 0.15s;
+
+  &:active {
+    background: var(--brand-active);
+  }
+
+  &--disabled {
+    background: var(--line);
+
+    &:active {
+      background: var(--line);
+    }
+  }
+}
+
+.feedback-form-submit-text {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: #FFFFFF;
+}

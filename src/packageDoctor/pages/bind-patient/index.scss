@@ -1,0 +1,123 @@
+/* ============================================================
+   Doctor Bind Patient - 绑定患者
+   ============================================================ */
+
+.dbp {
+  min-height: 100vh;
+  padding: var(--s-4) var(--s-4) calc(var(--s-7) + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+
+/* --- 头部 --- */
+.dbp-head {
+  padding: 0 0 var(--s-4);
+}
+
+.dbp-title {
+  margin-top: var(--s-1);
+}
+
+.dbp-sub {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  line-height: 1.55;
+  margin-top: var(--s-2);
+}
+
+/* --- 输入卡 --- */
+.dbp-card {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.dbp-label {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+  margin-bottom: var(--s-2);
+}
+
+.dbp-input {
+  height: 96rpx;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--bg-tertiary);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-align: center;
+  color: var(--ink);
+  font-feature-settings: 'tnum';
+}
+
+.dbp-placeholder {
+  font-size: var(--fs-base);
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--ink-muted);
+}
+
+/* --- 提交按钮 --- */
+.dbp-submit {
+  margin-top: var(--s-3);
+  height: 88rpx;
+  border-radius: var(--r-pill);
+  background: #0A5C44;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+
+  &--busy {
+    background: var(--ink-disabled);
+  }
+}
+
+.dbp-submit-text {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+/* --- 结果提示 --- */
+.dbp-result {
+  margin-top: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-lg);
+
+  &--ok {
+    background: rgba(52, 199, 89, 0.12);
+  }
+
+  &--err {
+    background: rgba(201, 42, 42, 0.1);
+  }
+}
+
+.dbp-result-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+/* --- 说明 --- */
+.dbp-note {
+  margin-top: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-lg);
+  background: rgba(10, 92, 68, 0.06);
+}
+
+.dbp-note-text {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  line-height: 1.6;
+}

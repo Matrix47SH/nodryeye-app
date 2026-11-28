@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>不干眼星球 - 让每一双眼睛都被温柔守护</title>
+<meta name="description" content="不干眼星球是一款面向干眼人群的健康管理应用：30 秒症状打卡、晨起到夜间 5 时段热力图、趋势周报、AI 护眼咨询与专家随访闭环，帮助你科学管理干眼，让护眼成为一种轻松的日常习惯。">
+<link rel="canonical" href="https://nodryeye.zocular.cn/">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<meta name="theme-color" content="#0f7267">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="不干眼星球">
+<meta property="og:title" content="不干眼星球 - 让每一双眼睛都被温柔守护">
+<meta property="og:description" content="面向干眼人群的健康管理应用：30 秒打卡、5 时段症状热力图、趋势周报、AI 护眼咨询与专家随访闭环。">
+<meta property="og:url" content="https://nodryeye.zocular.cn/">
+<meta property="og:image" content="https://nodryeye.zocular.cn/assets/photo-rest.jpg">
+<meta property="og:image:alt" content="窗边休息的护眼场景">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="不干眼星球 - 让每一双眼睛都被温柔守护">
+<meta name="twitter:description" content="面向干眼人群的健康管理应用：30 秒打卡、5 时段症状热力图、趋势周报、AI 护眼咨询与专家随访闭环。">
+<meta name="twitter:image" content="https://nodryeye.zocular.cn/assets/photo-rest.jpg">
+<script>document.documentElement.className += " js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "name": "不干眼星球",
+      "url": "https://nodryeye.zocular.cn/",
+      "logo": "https://nodryeye.zocular.cn/assets/favicon.svg"
+    },
+    {
+      "@type": "WebSite",
+      "name": "不干眼星球",
+      "url": "https://nodryeye.zocular.cn/"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "不干眼星球",
+      "applicationCategory": "HealthApplication",
+      "operatingSystem": "WeChat Mini Program",
+      "description": "面向干眼人群的健康管理应用：30 秒症状打卡、5 时段症状热力图、趋势周报、AI 护眼咨询与专家随访闭环。",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "不干眼星球适合哪些人使用？",
+          "acceptedAnswer": { "@type": "Answer", "text": "适合长期面对屏幕、佩戴隐形眼镜、处于干燥环境或干眼恢复期，希望系统管理眼部状态的人群；也适合眼科与视光专业人士用于患者随访与护理指导，以及眼健康服务机构延伸院外服务。" }
+        },
+        {
+          "@type": "Question",
+          "name": "每天需要花多少时间记录？",
+          "acceptedAnswer": { "@type": "Answer", "text": "一次记录约 30 秒：选择时段、拖动整体感受滑块、点选症状与干预即可保存。支持一键复用上次记录，忘记打卡也可以补录。" }
+        },
+        {
+          "@type": "Question",
+          "name": "AI 咨询能代替医生吗？",
+          "acceptedAnswer": { "@type": "Answer", "text": "不能。AI 护眼咨询提供的是健康科普与护理参考，遇到专业判断或异常信号时会提示及时就医。眼科专家端的沟通与护理方案，才是专业建议的来源。" }
+        },
+        {
+          "@type": "Question",
+          "name": "眼科专家端如何使用？",
+          "acceptedAnswer": { "@type": "Answer", "text": "眼科专家端小程序已可用，使用手机号、密码与邀请码登录（邀请码由机构或平台发放），可管理患者列表、症状热力图、咨询消息与护理方案；网页版管理后台即将上线。" }
+        },
+        {
+          "@type": "Question",
+          "name": "我的记录数据安全吗？",
+          "acceptedAnswer": { "@type": "Answer", "text": "账号鉴权采用签名令牌机制，密码经哈希处理后存储；症状与咨询数据仅用于本人管理与所绑定专业人员的服务场景。" }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --bg:#f4fbfa;
+  --bg-soft:#e8f6f4;
+  --card:#ffffff;
+  --mint:#2fb8a6;
+  --mint-deep:#17877a;
+  --mint-dark:#0f7267;
+  --sky:#5ec8e8;
+  --ink:#1f3b45;
+  --ink-soft:#4d6b74;
+  --ink-faint:#5c7a82;
+  --warm:#ffb26b;
+  --radius-l:28px;
+  --radius-m:18px;
+  --shadow:0 12px 32px rgba(23,135,122,.10);
+  --shadow-soft:0 6px 18px rgba(23,135,122,.07);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.75;-webkit-font-smoothing:antialiased;
+}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+
+/* 焦点可见性（键盘可达） */
+a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{
+  outline:3px solid var(--mint-deep);outline-offset:2px;border-radius:6px;
+}
+
+/* ---------- reveal on scroll：JS 不运行时内容默认可见 ---------- */
+.reveal{opacity:1;transform:none}
+.js .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+.js .reveal.in{opacity:1;transform:none}
+.js .reveal.d1{transition-delay:.08s}.js .reveal.d2{transition-delay:.16s}.js .reveal.d3{transition-delay:.24s}
+
+/* ---------- nav ---------- */
+header{
+  position:sticky;top:0;z-index:50;
+  background:rgba(244,251,250,.86);backdrop-filter:blur(14px);
+  border-bottom:1px solid rgba(23,135,122,.08);
+}
+.nav{display:flex;align-items:center;justify-content:space-between;height:72px;position:relative}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px}
+.logo-mark{
+  width:38px;height:38px;border-radius:14px;flex:none;
+  background:linear-gradient(135deg,var(--mint),var(--sky));
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;
+}
+.nav-links{display:flex;gap:6px}
+.nav-links a{
+  padding:8px 16px;border-radius:999px;font-size:14.5px;color:var(--ink-soft);
+  transition:color .2s ease,background .2s ease;
+}
+.nav-links a:hover{color:var(--mint-deep);background:rgba(47,184,166,.1)}
+.nav-links a.active{color:#fff;background:var(--mint-dark)}
+.nav-toggle{
+  display:none;align-items:center;justify-content:center;
+  width:42px;height:42px;border-radius:12px;border:1px solid rgba(23,135,122,.18);
+  background:#fff;cursor:pointer;font-size:18px;color:var(--mint-dark);
+}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:13px 30px;border-radius:999px;font-size:15.5px;font-weight:600;
+  border:none;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.btn-primary{background:linear-gradient(135deg,var(--mint-dark),#14808c);color:#fff;box-shadow:0 10px 24px rgba(15,114,103,.32)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(15,114,103,.4)}
+.btn-ghost{background:#fff;color:var(--mint-dark);box-shadow:var(--shadow-soft)}
+.btn-ghost:hover{transform:translateY(-2px)}
+.btn-sm{padding:10px 22px;font-size:14.5px}
+
+/* ---------- hero ---------- */
+.hero{position:relative;overflow:hidden;padding:88px 0 96px}
+.hero::before{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(720px 420px at 82% 12%,rgba(94,200,232,.18),transparent 65%),
+    radial-gradient(640px 420px at 8% 78%,rgba(47,184,166,.16),transparent 65%);
+}
+.hero-grid{position:relative;display:grid;grid-template-columns:1.06fr .94fr;gap:56px;align-items:center}
+.badge{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;
+  background:#fff;color:var(--mint-dark);font-size:13.5px;font-weight:600;box-shadow:var(--shadow-soft);
+}
+.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--mint);animation:pulse 2.2s ease infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(47,184,166,.4)}55%{box-shadow:0 0 0 7px rgba(47,184,166,0)}}
+h1{font-size:clamp(34px,4.6vw,56px);line-height:1.22;letter-spacing:.5px;margin:22px 0 20px;text-wrap:balance}
+h1 .hl{
+  background:linear-gradient(120deg,var(--mint-dark),var(--sky));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.lead{font-size:18px;color:var(--ink-soft);max-width:540px;text-wrap:pretty}
+.hero-cta{display:flex;gap:16px;margin-top:34px;flex-wrap:wrap}
+.hero-visual{position:relative}
+.hero-visual .photo{
+  border-radius:var(--radius-l);box-shadow:var(--shadow);width:100%;height:auto;
+  aspect-ratio:4/3.2;object-fit:cover;
+}
+.float-card{
+  position:absolute;background:#fff;border-radius:var(--radius-m);
+  box-shadow:var(--shadow);padding:16px 20px;font-size:13.5px;
+}
+.float-card .num{font-size:22px;font-weight:700;color:var(--mint-dark)}
+.fc-1{left:-26px;top:38px;animation:floaty 5s ease-in-out infinite}
+.fc-2{right:-18px;bottom:44px;animation:floaty 5s ease-in-out 1.2s infinite}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+/* ---------- sections ---------- */
+section{padding:92px 0}
+.sec-head{text-align:center;max-width:680px;margin:0 auto 56px}
+.kicker{
+  display:inline-block;padding:6px 16px;border-radius:999px;background:rgba(47,184,166,.14);
+  color:#116b60;font-size:13px;font-weight:700;letter-spacing:2px;margin-bottom:16px;
+}
+h2{font-size:clamp(26px,3.2vw,38px);line-height:1.35;letter-spacing:.5px;text-wrap:balance}
+.sec-head p{margin-top:16px;color:var(--ink-soft);font-size:16.5px}
+.soft{background:var(--bg-soft)}
+
+/* ---------- pain points (hover expand) ---------- */
+.pain-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}
+.pain-card{
+  background:var(--card);border-radius:var(--radius-l);padding:30px 32px;
+  box-shadow:var(--shadow-soft);cursor:pointer;position:relative;
+  border-left:4px solid transparent;
+  transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;
+}
+.pain-card:hover,.pain-card.open{transform:translateY(-5px);box-shadow:var(--shadow);border-left-color:var(--warm)}
+.pain-head{display:flex;align-items:flex-start;gap:16px}
+.pain-emoji{
+  width:50px;height:50px;flex:none;border-radius:16px;font-size:20px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;background:rgba(255,178,107,.2);color:#b26a2e;
+}
+.pain-card h3{font-size:17.5px;margin-bottom:4px}
+.pain-card .sub{font-size:13.5px;color:var(--ink-faint)}
+.pain-extra{
+  max-height:0;opacity:0;overflow:hidden;
+  transition:max-height .45s ease,opacity .35s ease,margin-top .45s ease;margin-top:0;
+}
+.pain-card:hover .pain-extra,.pain-card.open .pain-extra{max-height:240px;opacity:1;margin-top:16px}
+.pain-extra p{font-size:14.2px;color:var(--ink-soft)}
+.pain-extra .hint-fix{
+  margin-top:12px;padding:12px 16px;border-radius:14px;background:rgba(47,184,166,.1);
+  font-size:13.5px;color:#116b60;font-weight:600;
+}
+.expand-hint{
+  margin-top:12px;font-size:12px;color:var(--ink-faint);display:flex;align-items:center;gap:6px;
+}
+.expand-hint::before{content:"＋";width:16px;height:16px;border-radius:50%;background:rgba(47,184,166,.14);
+  display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--mint-dark)}
+.pain-card:hover .expand-hint,.pain-card.open .expand-hint{display:none}
+
+/* ---------- personas (hover expand) ---------- */
+.persona-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+.persona{
+  background:var(--card);border-radius:var(--radius-l);padding:34px 30px;
+  box-shadow:var(--shadow-soft);cursor:pointer;position:relative;overflow:hidden;
+  transition:transform .25s ease,box-shadow .25s ease;
+}
+.persona:hover,.persona.open{transform:translateY(-6px);box-shadow:var(--shadow)}
+.persona .icon{
+  width:56px;height:56px;border-radius:18px;display:flex;align-items:center;justify-content:center;
+  font-size:22px;font-weight:700;margin-bottom:20px;
+}
+.i-mint{background:rgba(47,184,166,.15);color:var(--mint-dark)}
+.i-sky{background:rgba(94,200,232,.2);color:#23728c}
+.i-warm{background:rgba(255,178,107,.22);color:#b26a2e}
+.persona h3{font-size:19px;margin-bottom:8px}
+.persona .tag{font-size:13px;color:#116b60;font-weight:600;margin-bottom:12px}
+.persona p{font-size:14.5px;color:var(--ink-soft)}
+.persona ul{margin-top:14px;list-style:none;font-size:13.8px;color:var(--ink-soft)}
+.persona li{padding:5px 0 5px 20px;position:relative}
+.persona li::before{content:"";position:absolute;left:2px;top:14px;width:7px;height:7px;border-radius:50%;background:var(--mint)}
+.persona .extra{
+  max-height:0;opacity:0;overflow:hidden;
+  transition:max-height .45s ease,opacity .35s ease,margin-top .45s ease;margin-top:0;
+}
+.persona:hover .extra,.persona.open .extra{max-height:200px;opacity:1;margin-top:16px}
+.persona .scene{
+  padding:14px 16px;border-radius:14px;background:var(--bg-soft);font-size:13.2px;color:var(--ink-soft);
+}
+.persona .scene b{color:var(--mint-dark)}
+
+/* ---------- features (hover expand) ---------- */
+.feat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
+.feat{
+  background:var(--card);border-radius:var(--radius-l);overflow:hidden;
+  box-shadow:var(--shadow-soft);display:flex;flex-direction:column;
+  transition:transform .25s ease,box-shadow .25s ease;
+}
+.feat:hover{transform:translateY(-5px);box-shadow:var(--shadow)}
+.feat .body{padding:32px 32px 26px;cursor:pointer}
+.feat .chip{
+  display:inline-block;padding:5px 14px;border-radius:999px;font-size:12.5px;font-weight:700;
+  background:rgba(47,184,166,.14);color:#116b60;margin-bottom:14px;
+}
+.feat h3{font-size:21px;margin-bottom:10px}
+.feat p{font-size:14.8px;color:var(--ink-soft)}
+.feat ul{margin-top:16px;list-style:none}
+.feat li{
+  font-size:14px;color:var(--ink-soft);padding:7px 0 7px 26px;position:relative;
+  border-bottom:1px dashed rgba(23,135,122,.12);
+}
+.feat li:last-child{border-bottom:none}
+.feat li::before{content:"✓";position:absolute;left:2px;color:var(--mint-deep);font-weight:700}
+.feat .extra{
+  max-height:0;opacity:0;overflow:hidden;
+  transition:max-height .45s ease,opacity .35s ease;
+}
+.feat:hover .extra,.feat.open .extra{max-height:280px;opacity:1}
+.feat .detail{
+  margin:0 32px 28px;padding:18px 20px;border-radius:16px;
+  background:linear-gradient(150deg,#f2fbfa,#eaf6fb);font-size:13.6px;color:var(--ink-soft);
+}
+.feat .detail b{color:var(--mint-dark)}
+.symptom-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.symptom-chip{
+  padding:6px 13px;border-radius:999px;font-size:12.8px;font-weight:600;
+  background:#fff;box-shadow:var(--shadow-soft);color:var(--ink-soft);
+  transition:transform .16s ease,color .16s ease,background .16s ease;cursor:default;
+}
+.symptom-chip:hover{transform:translateY(-3px);background:var(--mint-dark);color:#fff}
+.symptom-group-label{font-size:12px;color:var(--ink-faint);width:100%;margin-top:10px}
+
+/* ---------- heatmap mock + tooltips ---------- */
+.mock{
+  margin:6px 32px 32px;background:linear-gradient(160deg,#f2fbfa,#e9f6fb);
+  border-radius:var(--radius-m);padding:22px;
+}
+.mock-title{font-size:13px;font-weight:700;color:var(--ink-soft);margin-bottom:14px;display:flex;justify-content:space-between}
+.heat{display:grid;grid-template-columns:52px repeat(5,1fr);gap:6px;align-items:center}
+.heat .lbl{font-size:12px;color:var(--ink-faint);text-align:center}
+.heat .row-lbl{font-size:12px;color:var(--ink-faint)}
+.cell{
+  height:22px;border-radius:6px;position:relative;cursor:pointer;
+  transition:transform .16s ease,box-shadow .16s ease;
+}
+.cell:hover{transform:scale(1.18);z-index:5;box-shadow:0 6px 14px rgba(23,135,122,.22)}
+.cell:hover::after{
+  content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  background:#173d45;color:#fff;font-size:12px;line-height:1.5;white-space:nowrap;
+  padding:6px 10px;border-radius:8px;pointer-events:none;z-index:10;
+  box-shadow:0 8px 18px rgba(18,60,68,.28);
+}
+.legend{display:flex;align-items:center;gap:6px;justify-content:flex-end;margin-top:12px;font-size:12px;color:var(--ink-faint)}
+.legend i{width:16px;height:9px;border-radius:3px;display:inline-block}
+
+/* bar chart hover */
+.bars{display:flex;align-items:flex-end;gap:12px;height:132px;padding:6px 4px 0}
+.bar-col{flex:1;text-align:center;cursor:pointer}
+.bar-col .bar{
+  border-radius:8px;transition:transform .18s ease,filter .18s ease;transform-origin:bottom;
+}
+.bar-col:hover .bar{transform:scaleY(1.06);filter:brightness(1.07)}
+.bar-col .val{
+  font-size:12px;font-weight:700;color:var(--mint-dark);opacity:0;
+  transition:opacity .18s ease;transform:translateY(-4px);
+}
+.bar-col:hover .val{opacity:1}
+
+/* ---------- product showcase ---------- */
+.phones{display:flex;justify-content:center;gap:38px;flex-wrap:wrap}
+.phone{
+  width:238px;background:#fff;border-radius:34px;padding:12px 10px 16px;
+  box-shadow:0 22px 48px rgba(23,135,122,.16);border:1px solid rgba(23,135,122,.1);
+  transition:transform .3s ease,box-shadow .3s ease;
+}
+.phone:hover{transform:translateY(-10px);box-shadow:0 30px 60px rgba(23,135,122,.22)}
+.phone .notch{width:74px;height:5px;border-radius:99px;background:#dceceb;margin:2px auto 12px}
+.phone .p-title{font-size:13.5px;font-weight:700;padding:0 10px 8px;display:flex;justify-content:space-between;align-items:center}
+.phone .p-title small{font-size:11px;color:var(--ink-faint);font-weight:400}
+.p-block{margin:0 10px 10px;border-radius:14px;padding:12px;background:var(--bg-soft)}
+.p-hero{
+  background:linear-gradient(135deg,#17877a,#3aa8bf);color:#fff;
+  font-size:11px;padding:14px;border-radius:14px;margin:0 10px 10px;
+}
+.p-hero .big{font-size:21px;font-weight:700;line-height:1.35}
+.p-mini-heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.p-mini-heat i{height:13px;border-radius:4px;display:block}
+.p-chips{display:flex;flex-wrap:wrap;gap:6px}
+.p-chip{font-size:11px;padding:4px 9px;border-radius:99px;background:#fff;color:var(--ink-soft);box-shadow:var(--shadow-soft)}
+.p-chip.on{background:var(--mint-dark);color:#fff}
+.p-bar{height:8px;border-radius:99px;background:#dff0ed;overflow:hidden;margin-top:8px}
+.p-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--mint),var(--sky))}
+.p-line{height:8px;border-radius:99px;background:#e3f1ee;margin:7px 0}
+.p-line.w60{width:60%}.p-line.w80{width:80%}.p-line.w45{width:45%}
+.p-slot-row{display:flex;justify-content:space-between;font-size:10px;color:var(--ink-faint);margin-top:6px}
+.phone-caption{text-align:center;font-size:13.5px;color:var(--ink-soft);margin-top:14px;font-weight:600}
+
+/* ---------- flow ---------- */
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;position:relative}
+.step{
+  background:var(--card);border-radius:var(--radius-m);padding:26px 20px;text-align:center;
+  box-shadow:var(--shadow-soft);position:relative;
+  transition:transform .22s ease,box-shadow .22s ease;
+}
+.step:hover{transform:translateY(-6px);box-shadow:var(--shadow)}
+.step .n{
+  width:40px;height:40px;border-radius:50%;margin:0 auto 14px;
+  background:linear-gradient(135deg,var(--mint),var(--sky));color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;
+  transition:transform .22s ease;
+}
+.step:hover .n{transform:scale(1.12) rotate(-6deg)}
+.step h4{font-size:15.5px;margin-bottom:6px}
+.step p{font-size:12.8px;color:var(--ink-soft);line-height:1.6}
+
+/* ---------- highlight strip ---------- */
+.strip{
+  border-radius:var(--radius-l);overflow:hidden;display:grid;
+  grid-template-columns:1.05fr .95fr;background:#fff;box-shadow:var(--shadow);
+}
+.strip .txt{padding:52px 48px}
+.strip h2{font-size:clamp(23px,2.6vw,31px)}
+.strip p{margin-top:16px;color:var(--ink-soft);font-size:15.5px}
+.strip .photo{width:100%;height:100%;min-height:340px;object-fit:cover}
+.stat-row{display:flex;gap:36px;margin-top:30px;flex-wrap:wrap}
+.stat .v{font-size:30px;font-weight:700;color:var(--mint-dark);font-variant-numeric:tabular-nums}
+.stat .k{font-size:13px;color:var(--ink-faint)}
+
+/* ---------- faq (native details) ---------- */
+.faq{max-width:780px;margin:0 auto}
+details.qa{
+  background:var(--card);border-radius:var(--radius-m);margin-bottom:14px;
+  box-shadow:var(--shadow-soft);overflow:hidden;transition:box-shadow .25s ease;
+}
+details.qa[open]{box-shadow:var(--shadow)}
+details.qa summary{
+  padding:20px 26px;font-weight:600;font-size:15.8px;cursor:pointer;
+  display:flex;justify-content:space-between;align-items:center;gap:16px;
+  list-style:none;transition:color .2s ease;
+}
+details.qa summary::-webkit-details-marker{display:none}
+details.qa summary:hover{color:var(--mint-dark)}
+details.qa summary::after{
+  content:"+";font-size:22px;color:var(--mint-deep);font-weight:400;flex:none;
+  transition:transform .35s ease;line-height:1;
+}
+details.qa[open] summary::after{transform:rotate(45deg)}
+details.qa .a{padding:0 26px 22px;color:var(--ink-soft);font-size:14.6px;animation:slideDown .35s ease}
+@keyframes slideDown{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
+/* ---------- cta ---------- */
+.cta-box{
+  border-radius:var(--radius-l);padding:64px 40px;text-align:center;color:#fff;
+  background:linear-gradient(130deg,#0f7267,#14808c);
+  box-shadow:0 20px 46px rgba(15,114,103,.28);position:relative;overflow:hidden;
+}
+.cta-box::before{
+  content:"";position:absolute;width:420px;height:420px;border-radius:50%;
+  background:rgba(255,255,255,.08);top:-160px;right:-120px;
+}
+.cta-box::after{
+  content:"";position:absolute;width:300px;height:300px;border-radius:50%;
+  background:rgba(255,255,255,.07);bottom:-140px;left:-80px;
+}
+.cta-box h2{color:#fff;position:relative}
+.cta-box p{margin:16px auto 30px;max-width:560px;opacity:.95;font-size:16.5px;position:relative}
+.cta-box .btn-white{background:#fff;color:var(--mint-dark)}
+.cta-box .btn-white:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.18)}
+.cta-box .btn-line{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8)}
+.cta-box .btn-line:hover{background:rgba(255,255,255,.14);transform:translateY(-2px)}
+.cta-note{margin-top:20px;font-size:13px;opacity:.9;position:relative}
+
+/* trust bar */
+.trust-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:44px}
+.trust{
+  background:var(--card);border-radius:var(--radius-m);padding:24px 26px;
+  box-shadow:var(--shadow-soft);display:flex;gap:14px;align-items:flex-start;
+}
+.trust .t-ic{
+  width:42px;height:42px;flex:none;border-radius:13px;background:rgba(47,184,166,.14);
+  display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:var(--mint-dark);
+}
+.trust h4{font-size:15px;margin-bottom:4px}
+.trust p{font-size:13px;color:var(--ink-soft);line-height:1.7}
+
+/* ---------- footer ---------- */
+footer{background:#123c44;color:#c9e2e2;padding:60px 0 34px}
+.foot-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:36px}
+footer h4{color:#fff;font-size:15px;margin-bottom:16px}
+footer a,footer p{font-size:13.8px;color:#a9c9cc;line-height:2.1;transition:color .18s ease}
+footer a:hover{color:#fff}
+.foot-bottom{
+  margin-top:44px;padding-top:22px;border-top:1px solid rgba(255,255,255,.1);
+  display:flex;flex-direction:column;gap:10px;font-size:12.8px;color:#8fb3b8;
+}
+.foot-legal{line-height:1.9}
+.foot-legal .pending{
+  border-bottom:1px dashed rgba(255,255,255,.35);padding-bottom:1px;
+}
+
+@media(max-width:900px){
+  .hero-grid,.strip{grid-template-columns:1fr}
+  .persona-grid,.pain-grid{grid-template-columns:1fr}
+  .feat-grid{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr 1fr}
+  .trust-grid{grid-template-columns:1fr}
+  .nav-toggle{display:flex}
+  .nav{gap:8px}
+  .nav .btn-sm{padding:9px 14px;font-size:13.5px}
+  .login-menu{right:auto;left:0;min-width:264px}
+  .nav-links{
+    display:none;position:absolute;top:64px;left:0;right:0;z-index:60;
+    background:#fff;flex-direction:column;gap:4px;padding:14px 18px;
+    border-radius:18px;box-shadow:var(--shadow);
+  }
+  .nav-links.open{display:flex}
+  .float-card{display:none}
+  .hero{padding:56px 0 64px}
+  section{padding:64px 0}
+  .foot-grid{grid-template-columns:1fr 1fr}
+  .strip .txt{padding:38px 28px}
+}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important}
+  .js .reveal{opacity:1 !important;transform:none !important}
+}
+
+/* ---------- 导航登录 ---------- */
+.nav-login{position:relative}
+.btn-ghost{background:#fff;color:var(--mint-dark);box-shadow:inset 0 0 0 1.5px rgba(23,135,122,.26)}
+.btn-ghost:hover{box-shadow:inset 0 0 0 1.5px rgba(23,135,122,.5)}
+.login-menu{
+  position:absolute;top:calc(100% + 12px);right:0;z-index:70;min-width:296px;
+  background:#fff;border-radius:18px;box-shadow:var(--shadow);
+  border:1px solid rgba(23,135,122,.10);padding:8px;
+  display:flex;flex-direction:column;gap:2px;
+}
+.login-menu[hidden]{display:none}
+.login-item{
+  display:block;width:100%;text-align:left;background:transparent;border:none;cursor:pointer;
+  padding:12px 14px;border-radius:13px;font:inherit;color:var(--ink);text-decoration:none;
+  transition:background .16s ease;
+}
+.login-item:hover{background:var(--bg-soft)}
+.login-item-t{display:block;font-weight:700;font-size:15px}
+.login-item-d{display:block;font-size:13px;color:var(--ink-faint);margin-top:3px;line-height:1.5}
+
+/* ---------- 扫码弹窗（干眼星人登录）---------- */
+.qr-modal{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:20px}
+.qr-modal[hidden]{display:none}
+.qr-backdrop{position:absolute;inset:0;background:rgba(15,40,48,.55);backdrop-filter:blur(4px)}
+.qr-card{
+  position:relative;background:#fff;border-radius:var(--radius-l);padding:34px 34px 28px;
+  width:100%;max-width:364px;text-align:center;box-shadow:0 30px 70px rgba(15,40,48,.28);
+  animation:qrPop .22s ease both;
+}
+@keyframes qrPop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.qr-close{position:absolute;top:14px;right:16px;width:34px;height:34px;border-radius:50%;border:none;background:var(--bg-soft);color:var(--ink-soft);font-size:20px;line-height:1;cursor:pointer}
+.qr-close:hover{background:var(--bg);color:var(--ink)}
+.qr-kicker{display:inline-block;padding:6px 14px;border-radius:999px;background:var(--bg-soft);color:var(--mint-dark);font-size:12.5px;font-weight:700;letter-spacing:.06em}
+.qr-title{font-size:21px;margin:14px 0 8px}
+.qr-sub{font-size:14px;color:var(--ink-soft);margin:0 0 20px;line-height:1.7}
+.qr-frame{
+  width:246px;height:246px;margin:0 auto;border-radius:20px;
+  border:1px solid rgba(23,135,122,.16);background:#fff;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;
+}
+.qr-img{width:100%;height:100%;object-fit:contain;display:block}
+.qr-fallback{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;font-size:13.5px;color:var(--ink-faint);line-height:1.7;padding:18px;background:#fff;text-align:center;
+}
+.qr-fallback[hidden]{display:none}
+.qr-tip{margin:18px 0 0;font-size:13px;color:var(--ink-faint)}
+body.qr-open{overflow:hidden}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="#top">
+      <div class="logo-mark">星球</div>
+      <span>不干眼星球</span>
+    </a>
+    <nav class="nav-links" id="navLinks" aria-label="页面导航">
+      <a href="#pain">你是否也这样</a>
+      <a href="#personas">适用人群</a>
+      <a href="#features">核心功能</a>
+      <a href="#product">产品界面</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <button class="nav-toggle" id="navToggle" aria-label="打开导航菜单" aria-expanded="false" aria-controls="navLinks">☰</button>
+    <div class="nav-login">
+      <button class="btn btn-ghost btn-sm" id="loginBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="loginMenu">登录</button>
+      <div class="login-menu" id="loginMenu" role="menu" hidden>
+        <button class="login-item" id="loginPatientBtn" type="button" role="menuitem">
+          <span class="login-item-t">干眼星人登录</span>
+          <span class="login-item-d">微信扫一扫 · 进入小程序记录干眼日记</span>
+        </button>
+        <a class="login-item" href="/login.html" role="menuitem">
+          <span class="login-item-t">专业人士登录</span>
+          <span class="login-item-d">药店 / 经销商 / 医生 · 进入工作台</span>
+        </a>
+      </div>
+    </div>
+    <a href="#cta" class="btn btn-primary btn-sm">立即体验</a>
+  </div>
+</header>
+
+<!-- hero -->
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="badge"><span class="dot"></span>干眼健康管理 · 患者端 &amp; 眼科专家端</span>
+      <h1>把干眼管理，<br>变成一件<span class="hl">轻松的小事</span></h1>
+      <p class="lead">
+        干眼的难受是片段式的：说不清、记不住、坚持不了。不干眼星球用 30 秒打卡把它们变成
+        看得见的数据——晨起到夜间 5 个时段的热力图、趋势周报、AI 护眼咨询与专家随访闭环，
+        让护理从「凭感觉」变成「看证据」。
+      </p>
+      <div class="hero-cta">
+        <a href="#cta" class="btn btn-primary">开启护眼之旅</a>
+        <a href="#features" class="btn btn-ghost">了解核心功能</a>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <img class="photo" alt="温柔治愈的护眼星球插画：绿色山丘与柔和的薄荷蓝天"
+        src="assets/hero-illustration.svg" width="800" height="640">
+      <div class="float-card fc-1">
+        <div class="num">5 时段</div>
+        <div>全天症状热力图</div>
+      </div>
+      <div class="float-card fc-2">
+        <div class="num">30 秒</div>
+        <div>完成一次打卡记录</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- pain points -->
+<section id="pain" class="soft">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">RELATE</span>
+      <h2>你是否也这样</h2>
+      <p>干眼的难受往往是片段式的：说不清、记不住、也坚持不了护理。看看这些熟悉的场景，是否就是你的日常。</p>
+    </div>
+    <div class="pain-grid">
+
+      <div class="pain-card reveal">
+        <div class="pain-head">
+          <div class="pain-emoji">屏</div>
+          <div>
+            <h3>盯屏一整天，眼睛又干又涩</h3>
+            <div class="sub">加班、开会、刷手机，眨眼次数悄悄变少</div>
+          </div>
+        </div>
+        <div class="pain-extra">
+          <p>等到眼睛酸胀难忍才意识到「今天用眼过度了」，但白天到底哪个时段最难受、持续了多久，根本说不上来。</p>
+          <div class="hint-fix">→ 不干眼星球：按晨起/上午/下午/傍晚/夜间 5 个时段打点，全天节律一眼看清</div>
+        </div>
+        <div class="expand-hint">悬停或点击查看详情</div>
+      </div>
+
+      <div class="pain-card reveal d1">
+        <div class="pain-head">
+          <div class="pain-emoji">诊</div>
+          <div>
+            <h3>复诊时，说不出这一周的变化</h3>
+            <div class="sub">「好像好一点？又好像差不多？」</div>
+          </div>
+        </div>
+        <div class="pain-extra">
+          <p>专家问起近几周的症状波动，只能凭模糊印象回答。护理方案执行得怎么样、什么时候容易加重，缺少连续的记录来支撑。</p>
+          <div class="hint-fix">→ 不干眼星球：热力图与趋势周报自动生成，复诊直接打开给专家看</div>
+        </div>
+        <div class="expand-hint">悬停或点击查看详情</div>
+      </div>
+
+      <div class="pain-card reveal d2">
+        <div class="pain-head">
+          <div class="pain-emoji">护</div>
+          <div>
+            <h3>护理总是三天打鱼两天晒网</h3>
+            <div class="sub">热敷、滴眼液、20-20-20 休息，坚持好难</div>
+          </div>
+        </div>
+        <div class="pain-extra">
+          <p>知道该做，但没人提醒、看不到反馈，热情很快就消耗掉了。等到症状反复，又从头开始。</p>
+          <div class="hint-fix">→ 不干眼星球：打卡积分 + 连续天数 + 周报反馈，让坚持看得见回报</div>
+        </div>
+        <div class="expand-hint">悬停或点击查看详情</div>
+      </div>
+
+      <div class="pain-card reveal d3">
+        <div class="pain-head">
+          <div class="pain-emoji">问</div>
+          <div>
+            <h3>随手一搜，答案越看越焦虑</h3>
+            <div class="sub">说法互相矛盾，分不清哪些可信</div>
+          </div>
+        </div>
+        <div class="pain-extra">
+          <p>网上信息鱼龙混杂，小问题被吓成大问题；想找个靠谱的地方随口问问，又觉得不值得跑一趟医院。</p>
+          <div class="hint-fix">→ 不干眼星球：AI 护眼咨询通俗答疑，异常信号及时提示就医</div>
+        </div>
+        <div class="expand-hint">悬停或点击查看详情</div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- personas -->
+<section id="personas">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">USER</span>
+      <h2>为谁而设计</h2>
+      <p>不干眼星球围绕三类真实使用者构建。悬停（或点击）卡片，看看你在其中的使用场景。</p>
+    </div>
+    <div class="persona-grid">
+
+      <div class="persona reveal">
+        <div class="icon i-mint">护</div>
+        <div class="tag">核心用户</div>
+        <h3>干眼人群</h3>
+        <p>长时间面对屏幕、佩戴隐形眼镜、处于空调环境或干眼术后恢复期，眼睛干、涩、痒、疲劳反复出现，却说不清「什么时候最难受」。</p>
+        <ul>
+          <li>希望记录症状，但不想被复杂表格消耗</li>
+          <li>希望知道护理有没有效果</li>
+          <li>希望有人提醒、有人陪伴坚持</li>
+        </ul>
+        <div class="extra">
+          <div class="scene"><b>典型一天：</b>早起还行，下午三点开始酸胀，晚上最难受——但你只有「感觉」，没有证据。打卡一周后，这个节律会以热力图的形式清晰呈现。</div>
+        </div>
+      </div>
+
+      <div class="persona reveal d1">
+        <div class="icon i-sky">专</div>
+        <div class="tag">专业端</div>
+        <h3>眼科 / 视光专业人士</h3>
+        <p>门诊时间有限，复诊时难以快速了解患者近几周的真实状态；患者离院后的依从性与护理执行情况缺乏连续数据。</p>
+        <ul>
+          <li>工作台一屏掌握患者动态</li>
+          <li>热力图与趋势辅助问诊</li>
+          <li>留言回复与护理方案在线下发</li>
+        </ul>
+        <div class="extra">
+          <div class="scene"><b>复诊场景：</b>打开患者详情页，5 时段热力图与 7/14/30 天趋势直接呈现症状波动与护理完成度，问诊从「凭印象」变成「看数据」。</div>
+        </div>
+      </div>
+
+      <div class="persona reveal d2">
+        <div class="icon i-warm">店</div>
+        <div class="tag">服务场景</div>
+        <h3>眼健康服务机构</h3>
+        <p>视光中心、眼科诊所与干眼理疗机构，需要把院内的护理服务延伸到患者每天的生活里，并沉淀可展示的服务效果。</p>
+        <ul>
+          <li>患者绑定，建立长期服务关系</li>
+          <li>护理完成度可视化</li>
+          <li>为复诊与随访提供依据</li>
+        </ul>
+        <div class="extra">
+          <div class="scene"><b>服务延伸：</b>患者离院后，护理执行与症状变化持续回流到专家端，机构的服务不再止步于门店，效果也有据可循。</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- features -->
+<section id="features" class="soft">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">FEATURES</span>
+      <h2>核心功能</h2>
+      <p>患者端负责「记录与坚持」，眼科专家端负责「看见与指导」，AI 与沟通把两者连成一个持续运转的闭环。悬停卡片查看更多细节。</p>
+    </div>
+    <div class="feat-grid">
+
+      <div class="feat reveal">
+        <div class="body">
+          <span class="chip">患者端</span>
+          <h3>30 秒打卡 · 全天热力图</h3>
+          <p>按晨起、上午、下午、傍晚、夜间 5 个时段记录此刻感受，整体滑块 + 症状与干预点选，轻量到可以每天坚持。</p>
+          <ul>
+            <li>5 时段症状热力图，一眼看清全天节律</li>
+            <li>9 项症状 + 4 类护理干预随手打点</li>
+            <li>一键复用上次记录，补录不丢数据</li>
+            <li>连续打卡天数与积分激励，坚持有反馈</li>
+          </ul>
+          <div class="symptom-row">
+            <span class="symptom-chip">干</span>
+            <span class="symptom-chip">涩</span>
+            <span class="symptom-chip">异物感</span>
+            <span class="symptom-chip">痒</span>
+            <span class="symptom-chip">灼烧</span>
+            <span class="symptom-chip">刺痛</span>
+            <span class="symptom-chip">疼痛</span>
+            <span class="symptom-chip">红</span>
+            <span class="symptom-chip">肿</span>
+            <span class="symptom-group-label">干预分类：药品 · 器械 · 居家护理 · 自护理</span>
+          </div>
+        </div>
+        <div class="extra">
+          <div class="detail">
+            <b>为什么是 5 个时段？</b>干眼症状在一天中有明显的起伏节律。产品按
+            晨起段（4:00–9:00）/ 上午段（9:00–12:00）/ 下午段（12:00–16:30）/ 傍晚段（16:30–20:00）/ 夜间段（20:00–次日 4:00）
+            切分全天——既不过度打扰（一次约 30 秒），又能在热力图上呈现「什么时候最容易不舒服」，
+            为调整用眼与护理时间提供依据。
+          </div>
+        </div>
+        <div class="mock">
+          <div class="mock-title"><span>本周症状热力图</span><span>悬停格子看解读</span></div>
+          <div class="heat">
+            <div class="row-lbl"></div>
+            <div class="lbl">晨起</div><div class="lbl">上午</div><div class="lbl">下午</div><div class="lbl">傍晚</div><div class="lbl">夜间</div>
+            <div class="row-lbl">周一</div>
+            <div class="cell" style="background:#bfe9e0" data-tip="周一晨起 · 症状较轻"></div>
+            <div class="cell" style="background:#7fd4c3" data-tip="周一上午 · 轻度干涩"></div>
+            <div class="cell" style="background:#48c2ad" data-tip="周一下午 · 中度不适"></div>
+            <div class="cell" style="background:#ffb26b" data-tip="周一傍晚 · 全天最重时段"></div>
+            <div class="cell" style="background:#7fd4c3" data-tip="周一夜间 · 轻度干涩"></div>
+            <div class="row-lbl">周二</div>
+            <div class="cell" style="background:#d9f2ec" data-tip="周二晨起 · 几乎无症状"></div>
+            <div class="cell" style="background:#bfe9e0" data-tip="周二上午 · 症状较轻"></div>
+            <div class="cell" style="background:#7fd4c3" data-tip="周二下午 · 轻度干涩"></div>
+            <div class="cell" style="background:#48c2ad" data-tip="周二傍晚 · 中度不适"></div>
+            <div class="cell" style="background:#bfe9e0" data-tip="周二夜间 · 症状较轻"></div>
+            <div class="row-lbl">周三</div>
+            <div class="cell" style="background:#7fd4c3" data-tip="周三晨起 · 轻度干涩"></div>
+            <div class="cell" style="background:#48c2ad" data-tip="周三上午 · 中度不适"></div>
+            <div class="cell" style="background:#ffb26b" data-tip="周三下午 · 偏重，注意休息"></div>
+            <div class="cell" style="background:#ff9d6b" data-tip="周三傍晚 · 全周最重"></div>
+            <div class="cell" style="background:#48c2ad" data-tip="周三夜间 · 中度不适"></div>
+            <div class="row-lbl">周四</div>
+            <div class="cell" style="background:#d9f2ec" data-tip="周四晨起 · 几乎无症状"></div>
+            <div class="cell" style="background:#d9f2ec" data-tip="周四上午 · 几乎无症状"></div>
+            <div class="cell" style="background:#bfe9e0" data-tip="周四下午 · 症状较轻"></div>
+            <div class="cell" style="background:#7fd4c3" data-tip="周四傍晚 · 轻度干涩"></div>
+            <div class="cell" style="background:#bfe9e0" data-tip="周四夜间 · 症状较轻"></div>
+          </div>
+          <div class="legend">轻
+            <i style="background:#d9f2ec"></i><i style="background:#bfe9e0"></i><i style="background:#7fd4c3"></i><i style="background:#48c2ad"></i><i style="background:#ffb26b"></i><i style="background:#ff9d6b"></i>重
+          </div>
+        </div>
+      </div>
+
+      <div class="feat reveal d1">
+        <div class="body">
+          <span class="chip">患者端</span>
+          <h3>趋势与周报 · 看见改变</h3>
+          <p>日均与峰值趋势、7 / 14 / 30 天切换、堆叠条日序列，让「护理到底有没有用」变成看得见的答案。</p>
+          <ul>
+            <li>症状升降对比，改善与波动一目了然</li>
+            <li>护理完成进度条，量化依从性</li>
+            <li>高发时段提示，找到自己的用眼弱点</li>
+            <li>每周结论陈述，自动生成回顾摘要</li>
+          </ul>
+        </div>
+        <div class="extra">
+          <div class="detail">
+            <b>周报在解决什么？</b>单日的难受会被遗忘，但一周的「症状升降对比 + 护理完成率」是真实反馈：
+            护理做没做、症状降没降，两根曲线放在一起，坚持的理由就不靠意志力了。
+          </div>
+        </div>
+        <div class="mock">
+          <div class="mock-title"><span>近 7 天症状均值</span><span>悬停看单日数值</span></div>
+          <div class="bars">
+            <div class="bar-col"><div class="val">均值 3.8</div><div class="bar" style="height:86px;background:linear-gradient(180deg,#7fd4c3,#48c2ad)"></div><div class="lbl" style="margin-top:6px">一</div></div>
+            <div class="bar-col"><div class="val">均值 3.2</div><div class="bar" style="height:72px;background:linear-gradient(180deg,#7fd4c3,#48c2ad)"></div><div class="lbl" style="margin-top:6px">二</div></div>
+            <div class="bar-col"><div class="val">均值 4.3</div><div class="bar" style="height:98px;background:linear-gradient(180deg,#8fd9e8,#5ec8e8)"></div><div class="lbl" style="margin-top:6px">三</div></div>
+            <div class="bar-col"><div class="val">均值 2.7</div><div class="bar" style="height:62px;background:linear-gradient(180deg,#bfe9e0,#7fd4c3)"></div><div class="lbl" style="margin-top:6px">四</div></div>
+            <div class="bar-col"><div class="val">均值 3.3</div><div class="bar" style="height:74px;background:linear-gradient(180deg,#7fd4c3,#48c2ad)"></div><div class="lbl" style="margin-top:6px">五</div></div>
+            <div class="bar-col"><div class="val">均值 2.3</div><div class="bar" style="height:52px;background:linear-gradient(180deg,#bfe9e0,#7fd4c3)"></div><div class="lbl" style="margin-top:6px">六</div></div>
+            <div class="bar-col"><div class="val">均值 2.0</div><div class="bar" style="height:46px;background:linear-gradient(180deg,#d9f2ec,#bfe9e0)"></div><div class="lbl" style="margin-top:6px">日</div></div>
+          </div>
+          <div class="legend" style="margin-top:14px">周报结论：下午为高发时段，护理完成率保持良好</div>
+        </div>
+      </div>
+
+      <div class="feat reveal d2">
+        <div class="body">
+          <span class="chip">智能助手</span>
+          <h3>AI 护眼咨询 · 随时可问</h3>
+          <p>基于大模型的护眼问答助手，围绕用眼习惯、症状解读与护理建议提供通俗易懂的参考，遇到专业问题及时建议就医。</p>
+          <ul>
+            <li>结合个人记录的个性化答疑</li>
+            <li>通俗表达，不堆砌专业术语</li>
+            <li>识别异常信号，提示及时就诊</li>
+            <li>咨询记录留档，复诊可回顾</li>
+          </ul>
+        </div>
+        <div class="extra">
+          <div class="detail">
+            <b>边界很清晰：</b>AI 提供的是健康科普与护理参考，不做诊断、不替代医生。
+            当你的情况超出科普范围（如持续视力下降、明显眼痛），它会明确提示及时就医。
+          </div>
+        </div>
+      </div>
+
+      <div class="feat reveal d3">
+        <div class="body">
+          <span class="chip">专家端</span>
+          <h3>眼科专家端 · 随访闭环</h3>
+          <p>专家端小程序已可用，网页版管理后台即将上线：一屏掌握患者动态，查看症状热力图与趋势，在线回复咨询、下发护理方案。</p>
+          <ul>
+            <li>工作台概览：患者动态与待回复咨询</li>
+            <li>患者列表与详情，症状热力图辅助问诊</li>
+            <li>留言回复与两段式积分结算激励</li>
+            <li>患者绑定双通道，建立长期随访关系</li>
+          </ul>
+        </div>
+        <div class="extra">
+          <div class="detail">
+            <b>对专家意味着什么：</b>复诊问诊从「患者凭印象描述」变成「热力图 + 趋势 + 周报直接呈现」；
+            患者离院后的依从性（护理完成度）与症状波动持续回流，随访有了连续数据支撑。
+            <b>网页版管理后台即将上线</b>，当前以小程序端为正式入口。
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- product showcase -->
+<section id="product">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">PRODUCT</span>
+      <h2>产品界面一览</h2>
+      <p>清爽、轻量、不打扰——每一页都为「30 秒完成」而设计。以下为界面结构示意，术语与真实产品一致。</p>
+    </div>
+    <div class="phones">
+
+      <div class="reveal">
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="p-title"><span>今日</span><small>连续打卡 12 天</small></div>
+          <div class="p-hero">
+            <div class="big">今天，眼睛感觉如何？</div>
+            <div style="margin-top:6px;opacity:.92">记录一次，约 30 秒</div>
+          </div>
+          <div class="p-block">
+            <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:7px">本周热力图</div>
+            <div class="p-mini-heat">
+              <i style="background:#bfe9e0"></i><i style="background:#7fd4c3"></i><i style="background:#48c2ad"></i><i style="background:#ffb26b"></i><i style="background:#7fd4c3"></i><i style="background:#bfe9e0"></i><i style="background:#d9f2ec"></i>
+              <i style="background:#7fd4c3"></i><i style="background:#48c2ad"></i><i style="background:#7fd4c3"></i><i style="background:#bfe9e0"></i><i style="background:#48c2ad"></i><i style="background:#7fd4c3"></i><i style="background:#bfe9e0"></i>
+            </div>
+            <div class="p-slot-row"><span>晨起</span><span>上午</span><span>下午</span><span>傍晚</span><span>夜间</span></div>
+          </div>
+          <div class="p-block" style="background:var(--mint-dark);color:#fff;text-align:center;font-size:12px;font-weight:700">
+            ＋ 记录此刻
+          </div>
+        </div>
+        <div class="phone-caption">今日 · 打卡与热力图</div>
+      </div>
+
+      <div class="reveal d1">
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="p-title"><span>记录此刻</span><small>下午段</small></div>
+          <div class="p-block">
+            <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:8px">整体感受</div>
+            <div style="height:8px;border-radius:99px;background:#dff0ed;position:relative">
+              <div style="width:62%;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--mint),var(--warm))"></div>
+              <div style="position:absolute;left:62%;top:-3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18)"></div>
+            </div>
+          </div>
+          <div class="p-block">
+            <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:8px">此刻症状</div>
+            <div class="p-chips">
+              <span class="p-chip on">干</span><span class="p-chip on">涩</span>
+              <span class="p-chip">痒</span><span class="p-chip on">异物感</span>
+              <span class="p-chip">红</span><span class="p-chip">肿</span>
+            </div>
+          </div>
+          <div class="p-block">
+            <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:8px">护理干预</div>
+            <div class="p-chips">
+              <span class="p-chip on">热敷（居家护理）</span><span class="p-chip">玻璃酸钠滴眼液（药品）</span><span class="p-chip on">20-20-20 休息（自护理）</span>
+            </div>
+          </div>
+        </div>
+        <div class="phone-caption">记录此刻 · 滑块 + 点选</div>
+      </div>
+
+      <div class="reveal d2">
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="p-title"><span>周报</span><small>11.18 - 11.24</small></div>
+          <div class="p-block">
+            <div style="font-size:11px;font-weight:700;color:var(--ink-soft)">症状均值 <span style="float:right;color:var(--mint-dark)">较上周 ↓ 12%</span></div>
+            <div class="p-bar"><i style="width:58%"></i></div>
+          </div>
+          <div class="p-block">
+            <div style="font-size:11px;font-weight:700;color:var(--ink-soft)">护理完成度 <span style="float:right;color:var(--mint-dark)">86%</span></div>
+            <div class="p-bar"><i style="width:86%"></i></div>
+          </div>
+          <div class="p-block">
+            <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:8px">本周结论</div>
+            <div class="p-line w80"></div><div class="p-line w60"></div><div class="p-line w45"></div>
+            <div style="font-size:11px;color:var(--ink-faint);margin-top:6px">高发时段：下午段 · 建议增加午间热敷</div>
+          </div>
+        </div>
+        <div class="phone-caption">周报 · 看见改变</div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- flow -->
+<section id="flow" class="soft">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">LOOP</span>
+      <h2>一个持续运转的护眼闭环</h2>
+      <p>从记录到指导，再到调整与坚持，数据在患者与专家之间流动，让每一次护理都有依据、有反馈。</p>
+    </div>
+    <div class="flow">
+      <div class="step reveal"><div class="n">1</div><h4>每日打卡</h4><p>30 秒记录 5 时段症状与干预</p></div>
+      <div class="step reveal d1"><div class="n">2</div><h4>数据沉淀</h4><p>热力图与趋势自动汇总</p></div>
+      <div class="step reveal d2"><div class="n">3</div><h4>专业指导</h4><p>专家查看并回复、下发护理方案</p></div>
+      <div class="step reveal d3"><div class="n">4</div><h4>AI 陪伴</h4><p>随时答疑，异常信号及时提醒</p></div>
+      <div class="step reveal d3"><div class="n">5</div><h4>坚持激励</h4><p>积分与周报反馈，看得见改善</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- highlight -->
+<section>
+  <div class="wrap">
+    <div class="strip reveal">
+      <div class="txt">
+        <h2>让坚持被看见，<br>让护理有回响</h2>
+        <p>干眼管理最难的从来不是「知道该怎么做」，而是日复一日地做到。
+          不干眼星球用轻量记录、可视化反馈与温和激励，把护眼变成一种可持续的生活方式。</p>
+        <div class="stat-row">
+          <div class="stat"><div class="v"><span data-count="5">0</span></div><div class="k">全天记录时段</div></div>
+          <div class="stat"><div class="v"><span data-count="30">0</span>s</div><div class="k">单次打卡耗时</div></div>
+          <div class="stat"><div class="v"><span data-count="3">0</span></div><div class="k">端：患者 / 专家 / AI</div></div>
+        </div>
+      </div>
+      <img class="photo" alt="放松的用眼休息场景，柔和自然光"
+        src="assets/photo-rest.jpg" width="1216" height="912">
+    </div>
+  </div>
+</section>
+
+<!-- faq -->
+<section id="faq" class="soft">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">FAQ</span>
+      <h2>常见问题</h2>
+    </div>
+    <div class="faq">
+      <details class="qa" open>
+        <summary>不干眼星球适合哪些人使用？</summary>
+        <div class="a">适合长期面对屏幕、佩戴隐形眼镜、处于干燥环境或干眼恢复期，希望系统管理眼部状态的人群；也适合眼科与视光专业人士用于患者随访与护理指导，以及眼健康服务机构延伸院外服务。</div>
+      </details>
+      <details class="qa">
+        <summary>每天需要花多少时间记录？</summary>
+        <div class="a">一次记录约 30 秒：选择时段、拖动整体感受滑块、点选症状与干预即可保存。支持一键复用上次记录，忘记打卡也可以补录。</div>
+      </details>
+      <details class="qa">
+        <summary>AI 咨询能代替医生吗？</summary>
+        <div class="a">不能。AI 护眼咨询提供的是健康科普与护理参考，遇到专业判断或异常信号时会提示及时就医。眼科专家的沟通与护理方案，才是专业建议的来源。</div>
+      </details>
+      <details class="qa">
+        <summary>眼科专家端如何使用？</summary>
+        <div class="a">专家端小程序已可用，使用手机号、密码与邀请码登录（邀请码由机构或平台发放），可管理患者列表、症状热力图、咨询消息与护理方案；网页版管理后台即将上线。</div>
+      </details>
+      <details class="qa">
+        <summary>我的记录数据安全吗？</summary>
+        <div class="a">账号鉴权采用签名令牌机制，密码经哈希处理后存储；症状与咨询数据仅用于本人管理与所绑定专业人员的服务场景。</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- cta -->
+<section id="cta">
+  <div class="wrap">
+    <div class="cta-box reveal">
+      <h2>从今天起，好好照顾你的眼睛</h2>
+      <p>30 秒打卡，5 时段看见全天节律，让专业指导与温柔陪伴一直都在。</p>
+      <div class="hero-cta" style="justify-content:center">
+        <a href="#product" class="btn btn-white">体验患者端小程序</a>
+        <a href="#personas" class="btn btn-line">医生 / 机构合作咨询</a>
+      </div>
+      <div class="cta-note">微信搜索小程序「不干眼星球」即可开始记录；机构合作可通过所属眼健康服务机构咨询接入。</div>
+    </div>
+
+    <div class="trust-grid">
+      <div class="trust reveal">
+        <div class="t-ic">护</div>
+        <div>
+          <h4>数据用在该用的地方</h4>
+          <p>症状与咨询数据仅用于本人健康管理与所绑定专业人员的服务场景，不做无关用途。</p>
+        </div>
+      </div>
+      <div class="trust reveal d1">
+        <div class="t-ic">安</div>
+        <div>
+          <h4>安全的账号机制</h4>
+          <p>登录鉴权采用签名令牌机制，密码经哈希处理后存储，不保存明文。</p>
+        </div>
+      </div>
+      <div class="trust reveal d2">
+        <div class="t-ic">医</div>
+        <div>
+          <h4>边界清晰的健康参考</h4>
+          <p>本平台提供健康管理参考与信息服务，不提供诊疗服务，不做疾病诊断与处方；异常情况请及时就医。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <div class="logo" style="color:#fff;margin-bottom:14px">
+          <div class="logo-mark">星球</div>
+          <span>不干眼星球</span>
+        </div>
+        <p>面向干眼人群的健康管理应用，<br>让护眼成为轻松可持续的日常。</p>
+      </div>
+      <div>
+        <h4>产品</h4>
+        <a href="#features">患者端</a><br>
+        <a href="#features">眼科专家端</a><br>
+        <a href="#features">AI 护眼咨询</a><br>
+        <a href="#product">产品界面</a>
+      </div>
+      <div>
+        <h4>了解我们</h4>
+        <a href="#pain">你是否也这样</a><br>
+        <a href="#personas">适用人群</a><br>
+        <a href="#flow">护眼闭环</a><br>
+        <a href="#faq">常见问题</a>
+      </div>
+      <div>
+        <h4>联系</h4>
+        <a href="#cta">医生 / 机构合作</a><br>
+        <a href="#cta">用户体验入口</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <div class="foot-legal">
+        本平台提供健康管理参考与信息服务，<b>不提供诊疗服务，不做疾病诊断与处方</b>，不能替代专业医疗诊断与治疗；身体不适请及时就医，用药与治疗请遵医嘱。<br>
+        运营主体：<span class="pending">待公布</span> · ICP 备案号：<span class="pending">备案办理中</span> ·
+        <span class="pending">隐私政策（即将发布）</span> ·
+        <span class="pending">用户协议（即将发布）</span>
+      </div>
+      <div>© 2026 不干眼星球 · 让每一双眼睛都被温柔守护</div>
+    </div>
+  </div>
+</footer>
+
+<div class="qr-modal" id="qrModal" hidden>
+  <div class="qr-backdrop" data-qr-close></div>
+  <div class="qr-card" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+    <button class="qr-close" type="button" data-qr-close aria-label="关闭">×</button>
+    <span class="qr-kicker">干眼星人登录</span>
+    <h3 class="qr-title" id="qrTitle">微信扫一扫，进入「不干眼星球」</h3>
+    <p class="qr-sub">用微信「扫一扫」识别下方二维码，即可开始记录干眼日记</p>
+    <div class="qr-frame">
+      <img class="qr-img" id="qrImg" src="assets/miniprogram-qrcode.png" alt="不干眼星球小程序二维码" width="246" height="246">
+      <p class="qr-fallback" id="qrFallback" hidden>小程序二维码接入中<br>现在也可以直接在微信搜索小程序「不干眼星球」</p>
+    </div>
+    <p class="qr-tip">干眼日记 · 症状记录 · 护理打卡</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* 滚动进场动画（仅 .js 下隐藏初始态；IO 不可用则直接显示） */
+  var revealEls = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12 });
+    revealEls.forEach(function(el){ io.observe(el); });
+    /* 兜底：若观察器长期未触发（如极端环境），3 秒后强制全部显示 */
+    setTimeout(function(){
+      revealEls.forEach(function(el){ el.classList.add("in"); });
+    }, 3000);
+  } else {
+    revealEls.forEach(function(el){ el.classList.add("in"); });
+  }
+
+  /* 悬停展开卡片：触屏设备改为点击切换 */
+  var hoverCards = document.querySelectorAll(".pain-card, .persona, .feat");
+  hoverCards.forEach(function(card){
+    card.addEventListener("click", function(e){
+      if (window.matchMedia && window.matchMedia("(hover: hover)").matches) return;
+      if (e.target.closest("a, button, summary")) return;
+      card.classList.toggle("open");
+    });
+  });
+
+  /* 移动端导航汉堡 */
+  var toggle = document.getElementById("navToggle");
+  var links = document.getElementById("navLinks");
+  if (toggle && links) {
+    toggle.addEventListener("click", function(){
+      var open = links.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    links.addEventListener("click", function(e){
+      if (e.target.tagName === "A") {
+        links.classList.remove("open");
+        toggle.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  /* 数字滚动 */
+  function animateCount(el){
+    var target = parseInt(el.getAttribute("data-count"), 10) || 0;
+    var start = null, dur = 1100;
+    function tick(ts){
+      if (!start) start = ts;
+      var p = Math.min((ts - start) / dur, 1);
+      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  var counters = document.querySelectorAll("[data-count]");
+  if ("IntersectionObserver" in window) {
+    var cio = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) { animateCount(e.target); cio.unobserve(e.target); }
+      });
+    }, { threshold: 0.5 });
+    counters.forEach(function(el){ cio.observe(el); });
+  } else {
+    counters.forEach(animateCount);
+  }
+
+  /* 导航滚动高亮 */
+  var navMap = {};
+  document.querySelectorAll("#navLinks a").forEach(function(a){
+    navMap[a.getAttribute("href").slice(1)] = a;
+  });
+  var sections = Object.keys(navMap).map(function(id){ return document.getElementById(id); }).filter(Boolean);
+  function onScroll(){
+    var pos = window.scrollY + 120, currentId = null;
+    sections.forEach(function(sec){
+      if (sec.offsetTop <= pos) currentId = sec.id;
+    });
+    Object.keys(navMap).forEach(function(id){
+      navMap[id].classList.toggle("active", id === currentId);
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ---------- 导航登录：干眼星人扫码 / 专业人士跳工作台 ---------- */
+  function initLoginUI(){
+  var loginBtn = document.getElementById("loginBtn");
+  var loginMenu = document.getElementById("loginMenu");
+  var qrModal = document.getElementById("qrModal");
+  var qrImg = document.getElementById("qrImg");
+  var qrFallback = document.getElementById("qrFallback");
+
+  function setLoginMenu(open){
+    if(!loginMenu) return;
+    loginMenu.hidden = !open;
+    if(loginBtn) loginBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  function setQrModal(open){
+    if(!qrModal) return;
+    qrModal.hidden = !open;
+    document.body.classList.toggle("qr-open", open);
+    if(open && qrImg) qrImg.focus && qrImg.focus();
+  }
+  if(loginBtn){
+    loginBtn.addEventListener("click", function(e){
+      e.stopPropagation();
+      setLoginMenu(loginMenu.hidden);
+    });
+  }
+  var patientLoginBtn = document.getElementById("loginPatientBtn");
+  if(patientLoginBtn){
+    patientLoginBtn.addEventListener("click", function(){
+      setLoginMenu(false);
+      setQrModal(true);
+    });
+  }
+  if(qrModal){
+    qrModal.addEventListener("click", function(e){
+      if(e.target && e.target.hasAttribute && e.target.hasAttribute("data-qr-close")) setQrModal(false);
+    });
+  }
+  document.addEventListener("click", function(e){
+    if(loginMenu && !loginMenu.hidden && loginBtn &&
+       e.target !== loginBtn && !loginMenu.contains(e.target)){
+      setLoginMenu(false);
+    }
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape"){ setLoginMenu(false); setQrModal(false); }
+  });
+  if(qrImg){
+    qrImg.addEventListener("error", function(){ if(qrFallback) qrFallback.hidden = false; });
+    qrImg.addEventListener("load", function(){ if(qrFallback) qrFallback.hidden = true; });
+  }
+  }
+  // 弹窗/按钮的 DOM 必须在脚本之前就位；万一顺序变了，退回 DOMContentLoaded 再绑一次
+  if(document.getElementById("qrModal") && document.getElementById("loginBtn")){
+    initLoginUI();
+  } else {
+    document.addEventListener("DOMContentLoaded", initLoginUI, { once: true });
+  }
+
+})();
+</script>
+
+
+</body>
+</html>

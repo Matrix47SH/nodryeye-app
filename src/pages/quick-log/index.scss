@@ -1,0 +1,123 @@
+.ql {
+  &-head {
+    padding: var(--s-4) 0 var(--s-3);
+  }
+
+  &-title {
+    margin-top: var(--s-1);
+  }
+
+  /* --- 时段 pill --- */
+  &-slots {
+    display: flex;
+    gap: var(--s-2);
+    margin-bottom: var(--s-4);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  &-slot {
+    height: 64rpx;
+    padding: 0 var(--s-4);
+    border-radius: var(--r-pill);
+    background: var(--bg-tertiary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform var(--press-duration) var(--press-ease),
+                opacity var(--press-duration) var(--press-ease),
+                background-color 0.2s ease;
+
+    &:active {
+      transform: scale(var(--press-scale));
+      opacity: var(--press-opacity);
+    }
+
+    &--active {
+      background: var(--ink);
+    }
+  }
+
+  &-slot-text {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--ink-secondary);
+
+    .ql-slot--active & {
+      color: #FFFFFF;
+    }
+  }
+
+  /* --- 备注 --- */
+  &-note {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    padding: var(--s-3) var(--s-4);
+  }
+
+  &-note-label {
+    font-size: var(--fs-sm);
+    color: var(--ink-muted);
+    flex-shrink: 0;
+  }
+
+  &-note-input {
+    flex: 1;
+    font-size: var(--fs-base);
+    color: var(--ink);
+    text-align: right;
+  }
+
+  /* --- 完成态 --- */
+  &--done {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &-done {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 120rpx;
+  }
+
+  &-done-mark {
+    width: 120rpx;
+    height: 120rpx;
+    border-radius: 50%;
+    border: 4rpx solid var(--health-4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: var(--s-5);
+  }
+
+  &-done-tick {
+    width: 48rpx;
+    height: 24rpx;
+    border-left: 5rpx solid var(--health-4);
+    border-bottom: 5rpx solid var(--health-4);
+    transform: rotate(-45deg) translate(2rpx, -6rpx);
+  }
+
+  &-done-title {
+    margin: var(--s-2) 0 var(--s-3);
+  }
+
+  &-done-sub {
+    color: var(--ink-muted);
+    text-align: center;
+  }
+
+  &-done-actions {
+    width: 100%;
+    margin-top: var(--s-7);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+  }
+}

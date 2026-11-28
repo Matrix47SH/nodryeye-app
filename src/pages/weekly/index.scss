@@ -1,0 +1,231 @@
+/* ============================================
+   Weekly - 周报页
+   单页卡片流：症状对比 + 护理完成 + 高发时段
+   ============================================ */
+
+.weekly {
+  min-height: 100vh;
+  padding: var(--s-4);
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom));
+  background: var(--bg-secondary);
+}
+
+/* --- 统计区间 --- */
+.weekly-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--s-3) var(--s-4);
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-lg);
+  margin-bottom: var(--s-3);
+}
+
+.weekly-header-label {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+.weekly-header-range {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--moss-deep);
+}
+
+/* --- 卡片 --- */
+.weekly-card {
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+}
+
+.weekly-card-title {
+  display: block;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: var(--s-3);
+  padding-bottom: var(--s-2);
+  border-bottom: 1rpx solid var(--line);
+}
+
+.weekly-card-empty {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  padding: var(--s-2) 0;
+}
+
+/* --- 症状对比列表 --- */
+.weekly-symptom-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.weekly-symptom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-2) 0;
+  border-bottom: 1rpx dashed var(--line);
+
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+}
+
+.weekly-symptom-label {
+  font-size: var(--fs-base);
+  color: var(--ink-secondary);
+  flex: 0 0 120rpx;
+}
+
+.weekly-symptom-values {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.weekly-symptom-prev {
+  font-size: var(--fs-base);
+  color: var(--ink-muted);
+  min-width: 60rpx;
+  text-align: right;
+}
+
+.weekly-symptom-arrow {
+  font-size: var(--fs-sm);
+  color: var(--ink-disabled);
+}
+
+.weekly-symptom-current {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 60rpx;
+  text-align: right;
+}
+
+.weekly-symptom-trend--down {
+  color: var(--success);
+}
+
+.weekly-symptom-trend--up {
+  color: var(--warning);
+}
+
+.weekly-symptom-trend--flat {
+  color: var(--ink-secondary);
+}
+
+/* --- 护理完成列表 --- */
+.weekly-completion-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.weekly-completion-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.weekly-completion-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.weekly-completion-name {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+.weekly-completion-count {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--moss-deep);
+}
+
+.weekly-completion-bar-bg {
+  height: 16rpx;
+  background: var(--bg-secondary-muted);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+
+.weekly-completion-bar-fill {
+  height: 100%;
+  background: var(--brand);
+  border-radius: var(--r-pill);
+  transition: width 0.3s ease;
+  min-width: 0;
+}
+
+/* --- 高发时段 --- */
+.weekly-peak-slot {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--moss-deep);
+  padding: var(--s-2) 0;
+}
+
+/* --- 数据陈述 --- */
+.weekly-summary {
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-soft-strong);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+}
+
+.weekly-summary-text {
+  font-size: var(--fs-base);
+  color: var(--moss-deep);
+  line-height: 1.6;
+}
+
+/* --- 就医提示 --- */
+.weekly-footer {
+  padding: var(--s-4);
+  text-align: center;
+  margin-top: var(--s-2);
+}
+
+.weekly-footer-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+
+/* --- 空状态 --- */
+.weekly-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-7) var(--s-4);
+  color: var(--ink-muted);
+}
+
+.weekly-empty-icon {
+  font-size: 80rpx;
+  margin-bottom: var(--s-3);
+}
+
+.weekly-empty-text {
+  font-size: var(--fs-base);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.weekly-empty-hint {
+  font-size: var(--fs-sm);
+  color: var(--ink-disabled);
+  margin-top: var(--s-2);
+}

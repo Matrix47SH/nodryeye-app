@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>专业人士工作台 · 不干眼星球</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/lib/theme.css">
+  <link rel="stylesheet" href="/css/login.css">
+</head>
+<body class="login-body">
+  <div class="login-wrap">
+    <!-- 左侧品牌区 -->
+    <section class="login-brand">
+      <div class="login-brand-inner">
+        <span class="login-logo">不干眼星球</span>
+        <h1 class="login-headline">专业人士工作台</h1>
+        <p class="login-lede">
+          患者的每一次打卡、每一条症状记录、每一段咨询，
+          都在这里汇成可以行动的信息。
+        </p>
+
+        <ul class="login-points">
+          <li>
+            <span class="login-point-dot"></span>
+            <div>
+              <strong>依从性洞察</strong>
+              <span>近 7 天记录分布、高发时段、响应时长</span>
+            </div>
+          </li>
+          <li>
+            <span class="login-point-dot"></span>
+            <div>
+              <strong>个体症状档案</strong>
+              <span>热力图还原每日变化，方案执行可追溯</span>
+            </div>
+          </li>
+          <li>
+            <span class="login-point-dot"></span>
+            <div>
+              <strong>医患直达</strong>
+              <span>待处理咨询置顶，回复与结算在同一处完成</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 右侧表单区 -->
+    <section class="login-form-side">
+      <div class="login-card">
+        <span class="t-eyebrow">SIGN IN · 专业人士</span>
+        <h2 class="t-title login-form-title">登录</h2>
+        <p class="t-sub login-form-sub">使用手机号登录，账号由平台分配或邀请码注册</p>
+
+        <form id="loginForm" novalidate>
+          <div class="field">
+            <label class="field-label" for="phone">手机号</label>
+            <input
+              class="field-input"
+              id="phone"
+              name="phone"
+              type="tel"
+              inputmode="numeric"
+              autocomplete="tel"
+              placeholder="11 位手机号"
+            >
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="password">密码</label>
+            <input
+              class="field-input"
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="请输入密码"
+            >
+          </div>
+
+          <div id="loginError" class="login-error" hidden></div>
+
+          <button class="btn btn--primary btn--block login-submit" type="submit" id="loginSubmit">
+            登录
+          </button>
+        </form>
+
+        <div class="login-foot">
+          <button class="login-link" type="button" id="toggleRegister">没有账号？用邀请码注册</button>
+        </div>
+
+        <!-- 注册表单（默认隐藏） -->
+        <form id="registerForm" class="login-register" hidden novalidate>
+          <div class="field">
+            <label class="field-label" for="regName">姓名</label>
+            <input class="field-input" id="regName" name="name" type="text" placeholder="真实姓名">
+          </div>
+          <div class="field">
+            <label class="field-label" for="regPhone">手机号</label>
+            <input class="field-input" id="regPhone" name="phone" type="tel" inputmode="numeric" placeholder="11 位手机号">
+          </div>
+          <div class="field">
+            <label class="field-label" for="regPassword">密码</label>
+            <input class="field-input" id="regPassword" name="password" type="password" placeholder="至少 8 位">
+          </div>
+          <div class="field">
+            <label class="field-label" for="regInvite">邀请码</label>
+            <input class="field-input" id="regInvite" name="inviteCode" type="text" placeholder="平台发放的邀请码">
+          </div>
+
+          <div id="registerError" class="login-error" hidden></div>
+
+          <button class="btn btn--primary btn--block login-submit" type="submit" id="registerSubmit">
+            注册并登录
+          </button>
+        </form>
+
+        <p class="login-mode" id="apiModeBox" hidden>
+          数据源：<span id="apiModeLabel">mock</span>
+          <span class="login-mode-hint">（本地开发默认 mock，接真数据请在 URL 加 <code>?api=live</code>）</span>
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

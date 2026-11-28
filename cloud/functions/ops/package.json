@@ -1,0 +1,9 @@
+{
+  "name": "ops",
+  "version": "1.0.0",
+  "description": "临时运维云函数（初始化用，用完即删）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

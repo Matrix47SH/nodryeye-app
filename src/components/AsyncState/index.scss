@@ -1,0 +1,113 @@
+/* ============================================================
+   AsyncState - 统一异步状态（骨架屏 / 错误 / 空）
+   ============================================================ */
+
+.as {
+  padding: var(--s-4) 0;
+}
+
+/* --- 骨架屏 --- */
+.as-skeleton {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+  border: 1rpx solid rgba(60, 60, 67, 0.05);
+}
+
+.as-skeleton-line {
+  height: 24rpx;
+  border-radius: var(--r-sm);
+  background: linear-gradient(
+    90deg,
+    #EFEFF4 25%,
+    #E4E4E9 37%,
+    #EFEFF4 63%
+  );
+  background-size: 400% 100%;
+  margin-bottom: var(--s-2);
+  animation: as-shimmer 1.4s ease infinite;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.as-skeleton-line--title {
+  height: 32rpx;
+  width: 45%;
+}
+
+.as-skeleton-line--short {
+  width: 62%;
+}
+
+@keyframes as-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+/* --- 错误态 --- */
+.as--error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--s-8) var(--s-4);
+  text-align: center;
+}
+
+.as-error-icon {
+  font-size: 56rpx;
+  margin-bottom: var(--s-3);
+  line-height: 1;
+}
+
+.as-error-text {
+  font-size: var(--fs-base);
+  color: var(--ink-secondary);
+  margin-bottom: var(--s-4);
+  line-height: 1.5;
+}
+
+.as-retry {
+  padding: 18rpx 48rpx;
+  border-radius: var(--r-pill);
+  border: 2rpx solid var(--brand);
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+}
+
+.as-retry-text {
+  font-size: var(--fs-base);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* --- 空状态 --- */
+.as--empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--s-8) var(--s-4);
+  text-align: center;
+}
+
+.as-empty-text {
+  font-size: var(--fs-md);
+  color: var(--ink);
+  margin-bottom: var(--s-2);
+}
+
+.as-empty-hint {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}

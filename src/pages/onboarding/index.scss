@@ -1,0 +1,343 @@
+/* ============================================================
+   Onboarding - Apple Health 风
+   ============================================================ */
+
+.onboarding {
+  background: var(--bg);
+  min-height: 100vh;
+}
+
+/* --- 进度 --- */
+.onb-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  padding: var(--s-5) 0;
+}
+
+.onb-progress-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  transition: all 0.3s ease;
+
+  &--on {
+    background: var(--brand);
+    transform: scale(1.3);
+  }
+}
+
+.onb-progress-line {
+  width: 80rpx;
+  height: 4rpx;
+  background: var(--ink-faint);
+  transition: background 0.3s ease;
+
+  &--on {
+    background: var(--brand);
+  }
+}
+
+/* --- 通用 --- */
+.onb-step {
+  padding: var(--s-5) var(--s-5) var(--s-6);
+  min-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.onb-eyebrow {
+  display: block;
+  margin-bottom: var(--s-3);
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.onb-footer {
+  margin-top: auto;
+  padding-top: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+/* --- Step 1 - 介绍 --- */
+.onb-hero {
+  text-align: center;
+  padding: var(--s-5) 0 var(--s-6);
+}
+
+.onb-logo {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 32rpx;
+  background: var(--brand-gradient);
+  margin: 0 auto var(--s-5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8rpx 24rpx rgba(255, 149, 0, 0.3);
+}
+
+.onb-logo-emoji {
+  font-size: 64rpx;
+}
+
+.onb-title {
+  display: block;
+  font-size: 96rpx;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+
+  &--alt {
+    color: var(--brand);
+  }
+}
+
+.onb-sub {
+  display: block;
+  margin-top: var(--s-4);
+  color: var(--ink-secondary);
+  font-size: var(--fs-base);
+}
+
+.onb-features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-bottom: var(--s-5);
+}
+
+.onb-feature {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  background: var(--bg-card);
+  border-radius: var(--r-xl);
+  padding: var(--s-4);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.onb-feature-icon {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.onb-feature-emoji {
+  font-size: 32rpx;
+}
+
+.onb-feature-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.onb-feature-title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.onb-feature-desc {
+  font-size: var(--fs-sm);
+}
+
+/* --- Step 2 - 同意 --- */
+.onb-consent-title {
+  display: block;
+  margin-bottom: var(--s-5);
+}
+
+.onb-consent-card {
+  padding: var(--s-5);
+  margin-bottom: var(--s-4);
+}
+
+.onb-consent-lead {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: var(--s-4);
+}
+
+.onb-consent-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+
+.onb-consent-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.onb-consent-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+}
+
+.onb-consent-text {
+  font-size: var(--fs-base);
+  color: var(--ink-secondary);
+}
+
+.onb-consent-note {
+  padding-top: var(--s-4);
+  border-top: 1rpx solid rgba(60, 60, 67, 0.08);
+}
+
+.onb-consent-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+  margin-bottom: var(--s-4);
+}
+
+.onb-consent-check {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  border: 2rpx solid var(--ink-faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+
+  &--on {
+    background: var(--health-4);
+    border-color: var(--health-4);
+  }
+}
+
+.onb-consent-check-mark {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.onb-consent-toggle-label {
+  font-size: var(--fs-base);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* 协议链接（微信审核要求：同意处可点开查看） */
+.onb-consent-link {
+  font-size: var(--fs-sm);
+  color: var(--brand);
+  text-decoration: underline;
+}
+
+.onb-decline {
+  text-align: center;
+  padding: var(--s-3) 0;
+}
+
+.onb-decline-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+/* --- Step 3 - 字号 --- */
+.onb-font-title {
+  display: block;
+  margin-bottom: var(--s-2);
+}
+
+.onb-font-sub {
+  display: block;
+  margin-bottom: var(--s-5);
+}
+
+.onb-font-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-bottom: var(--s-5);
+}
+
+.onb-font-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-card);
+  border-radius: var(--r-xl);
+  padding: var(--s-5);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  transition: all 0.2s ease;
+  border: 2rpx solid transparent;
+
+  &--active {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+}
+
+.onb-font-card-body {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  flex: 1;
+}
+
+.onb-font-card-aa {
+  font-size: 56rpx;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.04em;
+
+  &--lg {
+    font-size: 72rpx;
+  }
+}
+
+.onb-font-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  flex: 1;
+}
+
+.onb-font-card-name {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.onb-font-card-sample {
+  font-size: var(--fs-base);
+  color: var(--ink-secondary);
+
+  &--lg {
+    font-size: var(--fs-lg);
+    font-weight: 600;
+  }
+}
+
+.onb-font-check {
+  width: 28rpx;
+  height: 28rpx;
+  border-radius: 50%;
+  border: 2rpx solid var(--ink-faint);
+  flex-shrink: 0;
+
+  &--on {
+    background: var(--brand);
+    border-color: var(--brand);
+  }
+}

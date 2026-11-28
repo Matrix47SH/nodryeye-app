@@ -1,0 +1,94 @@
+/* ============================================
+   VoiceInput - 语音记录转文字
+   使用项目 CSS 变量（挂载在 page, :root）
+   ============================================ */
+
+.vi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.vi-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  height: 88rpx;
+  border-radius: var(--r-md);
+  border: 2rpx dashed var(--accent-orange);
+  background: var(--accent-orange-soft);
+  transition: transform var(--press-duration) var(--press-ease),
+              opacity var(--press-duration) var(--press-ease);
+
+  &:active {
+    transform: scale(var(--press-scale));
+    opacity: var(--press-opacity);
+  }
+
+  &--recording {
+    border-style: solid;
+    background: var(--accent-orange);
+    border-color: var(--accent-orange);
+  }
+
+  &--arming,
+  &--busy {
+    opacity: 0.7;
+    pointer-events: none;
+  }
+
+  &--unsupported {
+    border-color: var(--line);
+    background: var(--bg-secondary-muted);
+    pointer-events: none;
+  }
+}
+
+.vi-icon {
+  position: relative;
+  width: 36rpx;
+  height: 36rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 麦克风圆点 */
+.vi-icon-dot {
+  width: 24rpx;
+  height: 24rpx;
+  border-radius: 50%;
+  background: var(--accent-orange-deep);
+}
+
+.vi-btn--recording .vi-icon-dot {
+  background: #ffffff;
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+.vi-text {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--accent-orange-deep);
+}
+
+.vi-btn--recording .vi-text {
+  color: #ffffff;
+}
+
+.vi-cost {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  align-self: center;
+}
+
+.vi-hint {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  text-align: center;
+
+  &--warn {
+    color: var(--warning);
+  }
+}

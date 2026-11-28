@@ -1,0 +1,160 @@
+/* ============================================================
+   Message - 会话列表（iOS 风格）
+   ============================================================ */
+
+.msg {
+  padding-top: var(--s-4);
+  padding-bottom: calc(var(--s-7) + env(safe-area-inset-bottom));
+}
+
+/* --- 头部 --- */
+.msg-head {
+  padding: 0 var(--s-4) var(--s-4);
+}
+
+.msg-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.msg-title-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36rpx;
+  height: 36rpx;
+  padding: 0 10rpx;
+  border-radius: var(--r-pill);
+  background: var(--health-1);
+  color: #FFFFFF;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-feature-settings: 'tnum';
+}
+
+/* --- 列表 --- */
+.msg-list {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  margin: 0 var(--s-4);
+  overflow: hidden;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.msg-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  min-height: 108rpx;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+  transition: background 0.15s;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:active {
+    background: var(--bg-secondary);
+  }
+}
+
+/* --- 头像 --- */
+.msg-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background: var(--brand-gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.msg-avatar-text {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+/* --- 主体 --- */
+.msg-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.msg-item-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.msg-item-name {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-item-time {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.msg-item-bottom {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.msg-item-preview {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 待回复标记 */
+.msg-item-flag {
+  flex-shrink: 0;
+  padding: 2rpx 12rpx;
+  border-radius: var(--r-pill);
+  background: rgba(255, 149, 0, 0.14);
+}
+
+.msg-item-flag-text {
+  font-size: var(--fs-xs);
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+
+/* --- 未读角标 --- */
+.msg-unread {
+  min-width: 36rpx;
+  height: 36rpx;
+  padding: 0 10rpx;
+  border-radius: var(--r-pill);
+  background: var(--health-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.msg-unread-text {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: #FFFFFF;
+  font-feature-settings: 'tnum';
+}

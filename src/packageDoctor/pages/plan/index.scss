@@ -1,0 +1,224 @@
+/* ============================================================
+   Doctor Plan - 开护理方案
+   ============================================================ */
+
+.dpl {
+  min-height: 100vh;
+  padding: var(--s-4) var(--s-4) calc(140rpx + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+
+.dpl-head {
+  padding: 0 0 var(--s-4);
+}
+
+.dpl-title {
+  margin-top: var(--s-1);
+  font-feature-settings: 'tnum';
+}
+
+/* --- 分区 --- */
+.dpl-section {
+  margin-bottom: var(--s-5);
+}
+
+.dpl-label {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: var(--s-2);
+}
+
+.dpl-input {
+  height: 88rpx;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  font-size: var(--fs-base);
+  color: var(--ink);
+  border: 1rpx solid rgba(60, 60, 67, 0.1);
+}
+
+.dpl-placeholder {
+  color: var(--ink-muted);
+}
+
+/* --- 分类 --- */
+.dpl-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.dpl-cat {
+  padding: 14rpx 28rpx;
+  border-radius: var(--r-pill);
+  background: var(--bg-card);
+  border: 1rpx solid rgba(60, 60, 67, 0.1);
+  transition: all 0.2s ease;
+
+  &--active {
+    background: #0A5C44;
+    border-color: #0A5C44;
+  }
+}
+
+.dpl-cat-text {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--ink);
+
+  &--active {
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+}
+
+/* --- 预置项 --- */
+.dpl-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.dpl-preset {
+  padding: 12rpx 22rpx;
+  border-radius: var(--r-pill);
+  background: rgba(10, 92, 68, 0.08);
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+}
+
+.dpl-preset-text {
+  font-size: var(--fs-sm);
+  color: #0A5C44;
+  font-weight: 500;
+}
+
+/* --- 已选条目 --- */
+.dpl-empty {
+  padding: var(--s-5);
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  text-align: center;
+  border: 1rpx dashed rgba(60, 60, 67, 0.15);
+}
+
+.dpl-empty-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+.dpl-items {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.dpl-item {
+  padding: var(--s-4);
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.dpl-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.dpl-item-name {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dpl-item-remove {
+  padding: 4rpx 16rpx;
+  border-radius: var(--r-pill);
+  background: rgba(255, 59, 48, 0.1);
+}
+
+.dpl-item-remove-text {
+  font-size: var(--fs-xs);
+  color: #D70015;
+  font-weight: 600;
+}
+
+.dpl-item-input {
+  height: 72rpx;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--bg-tertiary);
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  margin-bottom: var(--s-3);
+}
+
+/* --- 参数 --- */
+.dpl-item-params {
+  display: flex;
+  gap: var(--s-5);
+}
+
+.dpl-param {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.dpl-param-label {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.dpl-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.dpl-step {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.94);
+    opacity: 0.7;
+  }
+}
+
+.dpl-step-text {
+  font-size: 32rpx;
+  color: #0A5C44;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.dpl-step-value {
+  min-width: 48rpx;
+  text-align: center;
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--ink);
+  font-feature-settings: 'tnum';
+}

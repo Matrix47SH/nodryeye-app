@@ -1,0 +1,310 @@
+/* ============================================================
+   Symptom - 症状记录（移动应用）
+   ============================================================ */
+
+.symp-head {
+  padding: var(--s-4) 0 var(--s-3);
+}
+
+.symp-eyebrow {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: var(--s-2);
+  font-weight: 600;
+}
+
+.symp-title {
+  display: block;
+  font-size: var(--fs-xxl);
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+  margin-bottom: var(--s-3);
+  line-height: 1.1;
+}
+
+.symp-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 8rpx 16rpx;
+  background: rgba(90, 200, 250, 0.15);
+  border-radius: var(--r-pill);
+}
+
+.symp-slot-dot {
+  width: 6rpx;
+  height: 6rpx;
+  border-radius: 50%;
+  background: var(--info);
+}
+
+.symp-slot-text {
+  font-size: var(--fs-sm);
+  color: var(--info);
+  font-weight: 600;
+}
+
+/* --- 卡片 --- */
+.symp-card {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+  box-shadow: var(--shadow-sm);
+}
+
+.symp-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: var(--s-4);
+  padding-bottom: var(--s-3);
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+}
+
+/* --- 9 格症状选择 --- */
+.symp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: var(--s-3);
+}
+
+.symp-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 160rpx;
+  padding: var(--s-4) var(--s-3);
+  background: var(--bg-tertiary);
+  border-radius: var(--r-md);
+  transition: transform var(--press-duration) var(--press-ease),
+              opacity var(--press-duration) var(--press-ease),
+              background-color 0.2s ease;
+  border: 2rpx solid transparent;
+
+  &:active {
+    transform: scale(var(--press-scale));
+    opacity: var(--press-opacity);
+  }
+
+  &--active {
+    background: var(--ink);
+    border-color: var(--ink);
+
+    .symp-cell-text {
+      color: #FFFFFF;
+    }
+  }
+}
+
+.symp-cell-text {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+  margin-top: var(--s-3);
+  transition: color 0.2s ease;
+}
+
+.symp-cell-mark {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  border: 2rpx solid rgba(60, 60, 67, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+
+  &--on {
+    background: #FFFFFF;
+    border-color: #FFFFFF;
+  }
+}
+
+.symp-cell-mark-tick {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* --- 严重度 --- */
+.symp-slider {
+  padding: var(--s-3) 0;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.symp-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--s-3);
+}
+
+.symp-slider-label {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.symp-slider-tag {
+  padding: 4rpx 14rpx;
+  border-radius: var(--r-pill);
+}
+
+.symp-slider-tag-text {
+  font-size: var(--fs-xs);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.symp-slider-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+
+.symp-slider-value {
+  font-size: 48rpx;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  min-width: 64rpx;
+  font-feature-settings: 'tnum';
+}
+
+.symp-slider-track {
+  flex: 1;
+}
+
+/* --- 备注 --- */
+.symp-note-input {
+  width: 100%;
+  min-height: 140rpx;
+  font-size: var(--fs-base);
+  color: var(--ink);
+  line-height: 1.5;
+  background: var(--bg-tertiary);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+  box-sizing: border-box;
+}
+
+.symp-note-count {
+  display: block;
+  text-align: right;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  margin-top: var(--s-2);
+}
+
+/* ============================================================
+   完成态
+   ============================================================ */
+
+.symp-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: var(--s-8);
+  text-align: center;
+}
+
+.symp-done-mark {
+  margin-bottom: var(--s-5);
+}
+
+.symp-done-mark-circle {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  border: 2.5rpx solid var(--health-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.symp-done-mark-tick {
+  width: 36rpx;
+  height: 18rpx;
+  border-left: 2.5rpx solid var(--health-4);
+  border-bottom: 2.5rpx solid var(--health-4);
+  transform: rotate(-45deg) translate(2rpx, -6rpx);
+}
+
+.symp-done-title {
+  font-size: var(--fs-xxl);
+  margin-top: var(--s-3);
+  margin-bottom: var(--s-2);
+}
+
+.symp-done-card {
+  width: 100%;
+  margin-top: var(--s-6);
+  text-align: left;
+}
+
+.symp-done-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+
+.symp-done-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 8rpx 16rpx;
+  background: var(--bg-tertiary);
+  border-radius: var(--r-pill);
+}
+
+.symp-done-tag-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+}
+
+.symp-done-tag-label {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.symp-done-tag-sev {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  font-feature-settings: 'tnum';
+}
+
+.symp-done-points {
+  margin-top: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.symp-done-points-num {
+  font-size: var(--fs-xxl);
+  font-weight: 700;
+  color: var(--brand);
+  font-feature-settings: 'tnum';
+  letter-spacing: -0.02em;
+}
+
+.symp-done-actions {
+  width: 100%;
+  margin-top: var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}

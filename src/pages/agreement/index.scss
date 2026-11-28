@@ -1,0 +1,118 @@
+/* ===========================================================
+   协议页（隐私政策 / 用户协议）
+   绿主色 + 橙强调，与医生端工作台保持同一套视觉语言
+   =========================================================== */
+
+.agree {
+  min-height: 100vh;
+  background: var(--bg);
+  padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
+}
+
+/* --- 头部 --- */
+.agree-head {
+  padding: 24rpx 32rpx 32rpx;
+  background: var(--bg);
+}
+
+.agree-back {
+  display: inline-block;
+  font-size: var(--fs-sm);
+  color: var(--brand);
+  margin-bottom: 16rpx;
+}
+
+.agree-title {
+  display: block;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.agree-updated {
+  display: block;
+  margin-top: 8rpx;
+  color: var(--ink-faint);
+}
+
+/* --- 正文 --- */
+.agree-body {
+  padding: 0 32rpx;
+}
+
+.agree-intro {
+  display: block;
+  font-size: var(--fs-base);
+  line-height: 1.7;
+  color: var(--ink-secondary);
+  padding: 24rpx 28rpx;
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  border: 1rpx solid rgba(60, 60, 67, 0.1);
+}
+
+.agree-section {
+  margin-top: 40rpx;
+}
+
+.agree-section-title {
+  display: block;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 12rpx;
+  letter-spacing: -0.01em;
+}
+
+.agree-para {
+  display: block;
+  font-size: var(--fs-base);
+  line-height: 1.75;
+  color: var(--ink-secondary);
+  margin-bottom: 8rpx;
+}
+
+/* --- 列表 --- */
+.agree-list {
+  margin: 12rpx 0 8rpx;
+}
+
+.agree-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  padding: 8rpx 0;
+}
+
+.agree-dot {
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: var(--brand);
+  margin-top: 14rpx;
+  flex: 0 0 8rpx;
+}
+
+.agree-list-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-base);
+  line-height: 1.7;
+  color: var(--ink-secondary);
+}
+
+/* --- 底部声明 --- */
+.agree-foot {
+  margin-top: 48rpx;
+  padding: 24rpx 28rpx;
+  background: var(--brand-soft);
+  border-radius: var(--r-lg);
+}
+
+.agree-foot .t-caption {
+  display: block;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--brand);
+}

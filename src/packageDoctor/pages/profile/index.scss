@@ -1,0 +1,118 @@
+/* ============================================================
+   Doctor Profile - 个人中心
+   ============================================================ */
+
+.dpr {
+  min-height: 100vh;
+  padding: var(--s-4) var(--s-4) calc(var(--s-7) + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+
+/* --- 头部 --- */
+.dpr-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--s-6) 0 var(--s-6);
+}
+
+.dpr-avatar {
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #147D5E 0%, #0A5C44 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--s-3);
+  box-shadow: 0 8rpx 24rpx rgba(10, 92, 68, 0.2);
+}
+
+.dpr-avatar-text {
+  font-size: var(--fs-xxl);
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.dpr-name {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  margin-bottom: 4rpx;
+}
+
+.dpr-role {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+/* --- 信息卡 --- */
+.dpr-card {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  margin-bottom: var(--s-3);
+  overflow: hidden;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.dpr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-4);
+  min-height: 96rpx;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &--danger {
+    .dpr-row-label {
+      color: #D70015;
+    }
+  }
+}
+
+.dpr-row-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.dpr-row-label {
+  font-size: var(--fs-base);
+  color: var(--ink);
+  font-weight: 500;
+  display: block;
+}
+
+.dpr-row-desc {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  margin-top: 4rpx;
+}
+
+.dpr-row-value {
+  font-size: var(--fs-base);
+  color: var(--ink-muted);
+  font-feature-settings: 'tnum';
+}
+
+.dpr-row-arrow {
+  font-size: var(--fs-lg);
+  color: var(--ink-faint);
+}
+
+/* --- 底部 --- */
+.dpr-footer {
+  padding: var(--s-6) 0;
+  text-align: center;
+}
+
+.dpr-footer-text {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+  line-height: 1.6;
+}

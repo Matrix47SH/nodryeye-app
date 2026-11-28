@@ -1,0 +1,21 @@
+{
+  "miniprogramRoot": "dist/",
+  "projectname": "dryeye-app",
+  "description": "不干眼星球 - 干眼护理打卡小程序",
+  "appid": "wx8a0479c5df9dc682",
+  "setting": {
+    "urlCheck": true,
+    "es6": false,
+    "enhance": false,
+    "compileHotReLoad": false,
+    "postcss": false,
+    "minified": false,
+    "bundle": false,
+    "autoAudits": false,
+    "coverView": true
+  },
+  "compileType": "miniprogram",
+  "condition": {},
+  "cloudfunctionRoot": "cloud/functions/",
+  "cloudbaseRoot": ""
+}

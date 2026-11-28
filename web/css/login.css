@@ -1,0 +1,214 @@
+/* ===========================================================
+   登录页
+   =========================================================== */
+
+.login-body {
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.login-wrap {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  min-height: 100vh;
+}
+
+/* --- 品牌区 --- */
+.login-brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: var(--s-9) var(--s-9);
+  background: linear-gradient(160deg, #0A5C44 0%, #063D2E 100%);
+  color: #FFFFFF;
+  overflow: hidden;
+}
+
+/* 背景柔光 */
+.login-brand::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  right: -25%;
+  width: 620px;
+  height: 620px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 149, 0, 0.22) 0%, transparent 68%);
+  pointer-events: none;
+}
+
+.login-brand-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 460px;
+}
+
+.login-logo {
+  display: inline-block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  padding: var(--s-2) var(--s-4);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--r-pill);
+  color: rgba(255, 255, 255, 0.92);
+  margin-bottom: var(--s-7);
+}
+
+.login-headline {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--s-5);
+}
+
+.login-lede {
+  font-size: var(--fs-md);
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.72);
+  margin: 0 0 var(--s-9);
+  max-width: 400px;
+}
+
+.login-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+.login-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-4);
+}
+
+.login-point-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 0 4px rgba(255, 149, 0, 0.2);
+}
+
+.login-points strong {
+  display: block;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.login-points span {
+  display: block;
+  font-size: var(--fs-sm);
+  color: rgba(255, 255, 255, 0.6);
+  line-height: 1.5;
+}
+
+/* --- 表单区 --- */
+.login-form-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-8) var(--s-7);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--bg-card);
+  border-radius: var(--r-2xl);
+  padding: var(--s-8) var(--s-7);
+  box-shadow: var(--shadow-md);
+}
+
+.login-form-title {
+  margin-top: var(--s-2);
+  font-size: var(--fs-xl);
+}
+
+.login-form-sub {
+  margin: var(--s-2) 0 var(--s-7);
+}
+
+.login-submit {
+  height: 42px;
+  font-size: var(--fs-base);
+  margin-top: var(--s-2);
+}
+
+.login-error {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: rgba(255, 59, 48, 0.09);
+  color: #C92A2A;
+  font-size: var(--fs-sm);
+  margin-bottom: var(--s-4);
+  line-height: 1.5;
+}
+
+.login-foot {
+  margin-top: var(--s-5);
+  text-align: center;
+}
+
+.login-link {
+  font-size: var(--fs-sm);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.login-register {
+  margin-top: var(--s-6);
+  padding-top: var(--s-6);
+  border-top: 1px solid var(--bg-tertiary);
+}
+
+.login-mode {
+  margin: var(--s-6) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.login-mode code {
+  font-size: var(--fs-xs);
+  background: var(--bg-tertiary);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--ink-muted);
+}
+
+.login-mode-hint {
+  display: block;
+  margin-top: 2px;
+}
+
+/* --- 响应式 --- */
+@media (max-width: 900px) {
+  .login-wrap {
+    grid-template-columns: 1fr;
+  }
+
+  .login-brand {
+    padding: var(--s-8) var(--s-7);
+  }
+
+  .login-headline {
+    font-size: 32px;
+  }
+
+  .login-lede {
+    margin-bottom: var(--s-7);
+  }
+
+  .login-points {
+    display: none;
+  }
+}

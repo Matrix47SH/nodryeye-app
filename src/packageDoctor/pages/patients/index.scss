@@ -1,0 +1,172 @@
+/* ============================================================
+   Doctor Patients - 患者列表
+   ============================================================ */
+
+.dp {
+  min-height: 100vh;
+  padding: var(--s-4) var(--s-4) calc(var(--s-7) + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+
+/* --- 头部 --- */
+.dp-head {
+  padding: 0 0 var(--s-4);
+}
+
+.dp-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.dp-title {
+  margin-top: var(--s-1);
+}
+
+/* 绑定患者按钮 */
+.dp-add {
+  flex-shrink: 0;
+  padding: 10rpx 24rpx;
+  border-radius: var(--r-pill);
+  background: rgba(10, 92, 68, 0.1);
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+}
+
+.dp-add-text {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: #0A5C44;
+}
+
+/* --- 搜索 --- */
+.dp-search {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 80rpx;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  margin-bottom: var(--s-3);
+  border: 1rpx solid rgba(60, 60, 67, 0.08);
+}
+
+.dp-search-icon {
+  font-size: 30rpx;
+  opacity: 0.5;
+}
+
+.dp-search-input {
+  flex: 1;
+  font-size: var(--fs-base);
+  color: var(--ink);
+}
+
+.dp-search-placeholder {
+  color: var(--ink-muted);
+}
+
+/* --- 列表 --- */
+.dp-list {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.dp-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  min-height: 112rpx;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+  transition: background 0.15s;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:active {
+    background: var(--bg-secondary);
+  }
+}
+
+.dp-item-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.dp-code-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-1);
+}
+
+.dp-code {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+  font-feature-settings: 'tnum';
+}
+
+.dp-unread {
+  min-width: 32rpx;
+  height: 32rpx;
+  padding: 0 8rpx;
+  border-radius: var(--r-pill);
+  background: var(--health-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dp-unread-text {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  font-feature-settings: 'tnum';
+}
+
+.dp-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.dp-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+}
+
+.dp-meta-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+.dp-plan-tag {
+  padding: 2rpx 12rpx;
+  border-radius: var(--r-pill);
+  background: rgba(10, 92, 68, 0.1);
+}
+
+.dp-plan-tag-text {
+  font-size: var(--fs-xs);
+  color: #0A5C44;
+  font-weight: 600;
+}
+
+.dp-arrow {
+  font-size: var(--fs-lg);
+  color: var(--ink-faint);
+}

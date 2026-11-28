@@ -1,0 +1,441 @@
+/* ============================================================
+   Index - 今日（移动端原生应用 v0.2.4）
+   改造：Hero 圆环 → 7 天热力图；双按钮 → 单一主 CTA
+   ============================================================ */
+
+.idx {
+  padding-top: var(--s-3);
+}
+
+/* --- 顶部 --- */
+.idx-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-4) 0 var(--s-3);
+}
+
+.idx-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* --- 消息铃铛 --- */
+.idx-bell {
+  position: relative;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+}
+
+.idx-bell-icon {
+  font-size: 34rpx;
+  line-height: 1;
+}
+
+.idx-bell-badge {
+  position: absolute;
+  top: -4rpx;
+  right: -4rpx;
+  min-width: 32rpx;
+  height: 32rpx;
+  padding: 0 8rpx;
+  border-radius: var(--r-pill);
+  background: var(--health-1);
+  border: 3rpx solid var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.idx-bell-badge-text {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  font-feature-settings: 'tnum';
+}
+
+.idx-eyebrow {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: var(--s-2);
+  font-weight: 600;
+}
+
+.idx-greeting {
+  display: block;
+  font-size: var(--fs-xxl);
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+/* ============================================================
+   Hero：7 天热力图
+   ============================================================ */
+.idx-hero {
+  padding: var(--s-5) var(--s-4) var(--s-4);
+}
+
+.idx-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--s-4);
+}
+
+.idx-hero-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.idx-hero-label {
+  font-size: var(--fs-xs);
+  color: rgba(255, 255, 255, 0.8);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+
+.idx-hero-streak {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+
+.idx-hero-streak-num {
+  display: inline-block;
+  font-feature-settings: 'tnum';
+}
+
+.idx-hero-points {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.idx-hero-points-num {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1;
+  font-feature-settings: 'tnum';
+}
+
+.idx-hero-points-label {
+  font-size: var(--fs-xs);
+  color: rgba(255, 255, 255, 0.8);
+  margin-top: 4rpx;
+}
+
+/* --- 热力图 --- */
+.idx-heat {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.idx-heat-labels {
+  width: 56rpx;
+  flex-shrink: 0;
+}
+
+.idx-heat-label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.idx-heat-label-text {
+  font-size: 18rpx;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1;
+}
+
+.idx-heat-scroll {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.idx-heat-row {
+  display: inline-flex;
+  gap: 6rpx;
+}
+
+.idx-heat-col {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.idx-heat-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.idx-heat-date {
+  font-size: 18rpx;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1;
+  font-feature-settings: 'tnum';
+}
+
+.idx-heat-square {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 8rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4rpx;
+  overflow: hidden;
+}
+
+.idx-heat-bars {
+  display: flex;
+  gap: 2rpx;
+  align-items: flex-end;
+}
+
+.idx-heat-bar {
+  width: 5rpx;
+  height: 12rpx;
+  border-radius: 2rpx;
+}
+
+/* --- 图例 --- */
+.idx-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--s-4);
+  padding-top: var(--s-3);
+  border-top: 1rpx solid rgba(255, 255, 255, 0.22);
+}
+
+.idx-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.idx-legend-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 4rpx;
+}
+
+.idx-legend-text {
+  font-size: 18rpx;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ============================================================
+   和上次一样
+   ============================================================ */
+.idx-reuse {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+  min-height: 88rpx;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--press-duration) var(--press-ease),
+              opacity var(--press-duration) var(--press-ease);
+
+  &:active {
+    transform: scale(var(--press-scale));
+    opacity: var(--press-opacity);
+  }
+}
+
+.idx-reuse-icon {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-size: 34rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.idx-reuse-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+  min-width: 0;
+}
+
+.idx-reuse-title {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.idx-reuse-desc {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.idx-reuse-action {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--brand);
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   次级入口（文字链）
+   ============================================================ */
+/* 记录入口：橙色强调 · 左右并列 */
+.idx-sub {
+  display: flex;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+
+.idx-sub-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: 112rpx;
+  border-radius: var(--r-xl);
+  background: var(--accent-orange);
+  box-shadow: 0 6rpx 20rpx rgba(255, 149, 0, 0.3);
+  transition: transform var(--press-duration) var(--press-ease),
+              opacity var(--press-duration) var(--press-ease),
+              background-color 0.2s ease;
+
+  &:active {
+    transform: scale(var(--press-scale));
+    opacity: var(--press-opacity);
+    background: var(--accent-orange-deep);
+  }
+}
+
+.idx-sub-icon {
+  position: relative;
+  width: 40rpx;
+  height: 40rpx;
+  flex-shrink: 0;
+}
+
+/* 症状：圆点标记 */
+.idx-sub-icon-dot {
+  position: absolute;
+  left: 6rpx;
+  top: 6rpx;
+  width: 28rpx;
+  height: 28rpx;
+  border-radius: 50%;
+  border: 5rpx solid #ffffff;
+}
+
+/* 干预：加号标记 */
+.idx-sub-icon-plus-h,
+.idx-sub-icon-plus-v {
+  position: absolute;
+  background: #ffffff;
+  border-radius: 4rpx;
+}
+
+.idx-sub-icon-plus-h {
+  left: 4rpx;
+  top: 16rpx;
+  width: 32rpx;
+  height: 8rpx;
+}
+
+.idx-sub-icon-plus-v {
+  left: 16rpx;
+  top: 4rpx;
+  width: 8rpx;
+  height: 32rpx;
+}
+
+.idx-sub-text {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+}
+
+/* ============================================================
+   补录
+   ============================================================ */
+.idx-backfill {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  background: var(--accent-orange-soft);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  min-height: 88rpx;
+  transition: transform var(--press-duration) var(--press-ease),
+              opacity var(--press-duration) var(--press-ease);
+
+  &:active {
+    transform: scale(var(--press-scale));
+    opacity: var(--press-opacity);
+  }
+}
+
+.idx-backfill-icon {
+  font-size: 32rpx;
+}
+
+.idx-backfill-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.idx-backfill-title {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--accent-orange-deep);
+}
+
+.idx-backfill-desc {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+.idx-backfill-action {
+  font-size: 36rpx;
+  color: var(--ink-faint);
+  font-weight: 300;
+}

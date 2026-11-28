@@ -1,0 +1,303 @@
+/* ============================================
+   Backfill - 补录页
+   Design: #12B886 主色 · 日期列表 · 底部弹出表单
+   ============================================ */
+
+.bf {
+  min-height: 100vh;
+  padding: var(--s-4);
+  padding-bottom: var(--s-5);
+}
+
+/* --- 页首区域 --- */
+.bf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s-5);
+}
+
+.bf-badge {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+}
+
+.bf-badge-num {
+  font-size: var(--fs-xxl);
+  font-weight: 800;
+  color: var(--brand);
+  line-height: 1;
+}
+
+.bf-badge-label {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+.bf-all-btn {
+  flex-shrink: 0;
+  height: 72rpx;
+  font-size: var(--fs-sm);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+}
+
+/* --- 空状态 --- */
+.bf-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-7) 0;
+}
+
+.bf-empty-text {
+  font-size: var(--fs-base);
+  color: var(--ink-muted);
+}
+
+/* --- 日期列表 --- */
+.bf-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.bf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3) var(--s-4);
+  background: var(--bg-secondary);
+  border-radius: var(--r-md);
+  border: 1rpx solid var(--line);
+
+  &--done {
+    opacity: 0.65;
+    background: var(--bg);
+  }
+}
+
+.bf-row-left {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.bf-row-date {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bf-row-actions {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.bf-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10rpx 28rpx;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+
+  &--ghost {
+    border: 1rpx solid var(--line);
+    background: var(--bg);
+
+    .bf-action-text {
+      color: var(--ink-secondary);
+    }
+
+    &:active {
+      background: var(--brand-soft);
+    }
+  }
+
+  &--primary {
+    background: var(--brand);
+
+    .bf-action-text {
+      color: #FFFFFF;
+    }
+
+    &:active {
+      background: var(--brand-active);
+    }
+  }
+
+  &--disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+}
+
+/* --- 遮罩 + 底部弹出 --- */
+.bf-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+}
+
+.bf-sheet {
+  width: 100%;
+  max-height: 80vh;
+  background: var(--bg);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  padding: var(--s-4);
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+
+.bf-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s-4);
+}
+
+.bf-sheet-title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bf-sheet-close {
+  width: 56rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: var(--bg-secondary);
+}
+
+.bf-sheet-close-text {
+  font-size: var(--fs-base);
+  color: var(--ink-muted);
+}
+
+/* --- 表单分区 --- */
+.bf-form-section {
+  margin-bottom: var(--s-4);
+}
+
+.bf-form-label {
+  display: block;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: var(--s-3);
+}
+
+/* 时段选择 */
+.bf-form-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.bf-form-slot {
+  padding: 12rpx 24rpx;
+  border-radius: var(--r-pill);
+  border: 2rpx solid var(--line);
+  background: var(--bg);
+  transition: background 0.15s, border-color 0.15s;
+
+  &:active {
+    background: var(--brand-soft);
+  }
+
+  &--active {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+
+    .bf-form-slot-text {
+      color: var(--moss-deep);
+      font-weight: 600;
+    }
+  }
+}
+
+.bf-form-slot-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+/* 症状选择 */
+.bf-form-symptoms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.bf-form-symp-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.bf-form-symp-pill {
+  flex-shrink: 0;
+  padding: 10rpx 24rpx;
+  border-radius: var(--r-pill);
+  border: 2rpx solid var(--line);
+  background: var(--bg);
+  transition: background 0.15s, border-color 0.15s;
+
+  &:active {
+    background: var(--brand-soft);
+  }
+
+  &--active {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+
+    .bf-form-symp-text {
+      color: var(--moss-deep);
+      font-weight: 600;
+    }
+  }
+}
+
+.bf-form-symp-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+  line-height: 1;
+}
+
+.bf-form-symp-severity {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.bf-form-slider {
+  flex: 1;
+  margin: 0;
+}
+
+.bf-form-severity-val {
+  flex: 0 0 56rpx;
+  text-align: center;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--moss-deep);
+}
+
+/* 提交按钮 */
+.bf-sheet-submit {
+  width: 100%;
+  height: 88rpx;
+  border-radius: var(--r-md);
+  margin-top: var(--s-3);
+}

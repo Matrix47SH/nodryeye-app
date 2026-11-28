@@ -1,0 +1,144 @@
+/* ============================================================
+   MessageBubble - 消息气泡（iMessage 风格）
+   位置（side）与配色（tone）解耦：
+     位置决定对齐与圆角方向
+     配色决定底色与文字色
+   ============================================================ */
+
+.mb {
+  margin-bottom: var(--s-3);
+}
+
+/* --- 时间分隔 --- */
+.mb-time {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--s-2);
+}
+
+.mb-time-text {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  background: rgba(120, 120, 128, 0.12);
+  padding: 4rpx 16rpx;
+  border-radius: var(--r-pill);
+}
+
+/* --- 气泡行（对齐） --- */
+.mb-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+
+.mb-row--right {
+  justify-content: flex-end;
+}
+
+.mb-row--left {
+  justify-content: flex-start;
+}
+
+.mb-row--center {
+  justify-content: center;
+}
+
+/* --- 气泡本体 --- */
+.mb-bubble {
+  max-width: 74%;
+  padding: 20rpx 26rpx;
+  border-radius: var(--r-xl);
+  position: relative;
+  animation: mb-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes mb-pop {
+  0% {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* 右对齐：贴右下角 */
+.mb-bubble--right {
+  border-bottom-right-radius: 6rpx;
+}
+
+/* 左对齐：贴左下角 */
+.mb-bubble--left {
+  border-bottom-left-radius: 6rpx;
+}
+
+/* --- 配色 --- */
+
+/* 患者端「我」：品牌橙底白字 */
+.mb-bubble--accent {
+  background: var(--brand);
+
+  .mb-text {
+    color: #FFFFFF;
+  }
+}
+
+/* 医生端「我」：品牌绿底白字 */
+.mb-bubble--brand {
+  background: #0A5C44;
+
+  .mb-text {
+    color: #FFFFFF;
+  }
+}
+
+/* 对方发言：中性灰底黑字 */
+.mb-bubble--neutral {
+  background: var(--bg-tertiary);
+
+  .mb-text {
+    color: var(--ink);
+  }
+}
+
+/* 助手：居中浅灰底 */
+.mb-bubble--agent {
+  background: rgba(120, 120, 128, 0.1);
+  border-radius: var(--r-lg);
+  max-width: 84%;
+
+  .mb-text {
+    color: var(--ink-secondary);
+  }
+}
+
+/* --- 文本 --- */
+.mb-text {
+  font-size: var(--fs-base);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+/* 消耗积分角标 */
+.mb-cost {
+  display: block;
+  font-size: var(--fs-xs);
+  opacity: 0.75;
+  margin-top: 4rpx;
+  text-align: right;
+}
+
+/* 助手标识 */
+.mb-agent-badge {
+  flex-shrink: 0;
+  padding: 4rpx 14rpx;
+  border-radius: var(--r-pill);
+  background: rgba(120, 120, 128, 0.14);
+}
+
+.mb-agent-badge-text {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  font-weight: 600;
+}

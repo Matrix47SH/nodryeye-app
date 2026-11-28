@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-label="不干眼星球品牌插画">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e4f6f1"/>
+      <stop offset="0.55" stop-color="#d3edf4"/>
+      <stop offset="1" stop-color="#c2e6f2"/>
+    </linearGradient>
+    <linearGradient id="planet" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#5fceb4"/>
+      <stop offset="1" stop-color="#2b9d8d"/>
+    </linearGradient>
+    <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#63d0b6"/>
+      <stop offset="1" stop-color="#43bca2"/>
+    </linearGradient>
+    <linearGradient id="hillFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3cae97"/>
+      <stop offset="1" stop-color="#279081"/>
+    </linearGradient>
+    <clipPath id="planetClip">
+      <circle cx="400" cy="600" r="250"/>
+    </clipPath>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 天空 -->
+  <rect width="800" height="640" fill="url(#sky)"/>
+
+  <!-- 柔光太阳 -->
+  <circle cx="648" cy="118" r="110" fill="url(#sunGlow)"/>
+  <circle cx="648" cy="118" r="46" fill="#ffffff" opacity="0.75"/>
+
+  <!-- 云朵 -->
+  <g fill="#ffffff" opacity="0.8">
+    <ellipse cx="150" cy="132" rx="52" ry="26"/>
+    <ellipse cx="196" cy="118" rx="38" ry="24"/>
+    <ellipse cx="108" cy="122" rx="30" ry="18"/>
+  </g>
+  <g fill="#ffffff" opacity="0.6">
+    <ellipse cx="565" cy="212" rx="44" ry="21"/>
+    <ellipse cx="604" cy="200" rx="30" ry="18"/>
+  </g>
+
+  <!-- 星光 -->
+  <g fill="#ffffff" opacity="0.9">
+    <path transform="translate(122 268) scale(0.9)" d="M0,-11 Q2.2,-2.2 11,0 Q2.2,2.2 0,11 Q-2.2,2.2 -11,0 Q-2.2,-2.2 0,-11 Z"/>
+    <path transform="translate(706 306) scale(0.65)" d="M0,-11 Q2.2,-2.2 11,0 Q2.2,2.2 0,11 Q-2.2,2.2 -11,0 Q-2.2,-2.2 0,-11 Z"/>
+    <path transform="translate(322 74) scale(0.55)" d="M0,-11 Q2.2,-2.2 11,0 Q2.2,2.2 0,11 Q-2.2,2.2 -11,0 Q-2.2,-2.2 0,-11 Z"/>
+    <path transform="translate(512 62) scale(0.7)" d="M0,-11 Q2.2,-2.2 11,0 Q2.2,2.2 0,11 Q-2.2,2.2 -11,0 Q-2.2,-2.2 0,-11 Z"/>
+    <path transform="translate(76 402) scale(0.5)" d="M0,-11 Q2.2,-2.2 11,0 Q2.2,2.2 0,11 Q-2.2,2.2 -11,0 Q-2.2,-2.2 0,-11 Z"/>
+  </g>
+
+  <!-- 星球轨道环 -->
+  <ellipse cx="400" cy="600" rx="312" ry="96" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.55" transform="rotate(-16 400 600)"/>
+
+  <!-- 星球 -->
+  <circle cx="400" cy="600" r="250" fill="url(#planet)"/>
+  <g clip-path="url(#planetClip)">
+    <ellipse cx="270" cy="522" rx="200" ry="66" fill="url(#hillBack)"/>
+    <ellipse cx="560" cy="556" rx="235" ry="82" fill="url(#hillFront)"/>
+    <ellipse cx="380" cy="640" rx="280" ry="90" fill="#24877a" opacity="0.55"/>
+
+    <!-- 小树 -->
+    <rect x="416" y="468" width="9" height="42" rx="4" fill="#7a5a44"/>
+    <circle cx="420" cy="452" r="26" fill="#3fbfa4"/>
+    <circle cx="401" cy="470" r="18" fill="#3fbfa4"/>
+    <circle cx="441" cy="470" r="16" fill="#3fbfa4"/>
+    <circle cx="412" cy="443" r="11" fill="#5fd4ba"/>
+
+    <!-- 草丛点缀 -->
+    <g fill="#7fe0c6" opacity="0.85">
+      <ellipse cx="300" cy="540" rx="9" ry="18"/>
+      <ellipse cx="318" cy="546" rx="7" ry="14"/>
+      <ellipse cx="530" cy="520" rx="8" ry="16"/>
+      <ellipse cx="547" cy="527" rx="6" ry="12"/>
+    </g>
+  </g>
+
+  <!-- 飘浮叶片 -->
+  <g fill="#66d2bb">
+    <g transform="translate(232 312) rotate(-18)">
+      <path d="M0,0 C12,-17 32,-17 42,0 C32,17 12,17 0,0 Z"/>
+      <line x1="4" y1="0" x2="38" y2="0" stroke="#e4f6f1" stroke-width="2.4"/>
+    </g>
+    <g transform="translate(596 372) rotate(24) scale(0.8)">
+      <path d="M0,0 C12,-17 32,-17 42,0 C32,17 12,17 0,0 Z"/>
+      <line x1="4" y1="0" x2="38" y2="0" stroke="#e4f6f1" stroke-width="2.4"/>
+    </g>
+    <g transform="translate(150 452) rotate(-38) scale(0.65)">
+      <path d="M0,0 C12,-17 32,-17 42,0 C32,17 12,17 0,0 Z"/>
+      <line x1="4" y1="0" x2="38" y2="0" stroke="#e4f6f1" stroke-width="2.4"/>
+    </g>
+    <g transform="translate(652 486) rotate(46) scale(0.55)">
+      <path d="M0,0 C12,-17 32,-17 42,0 C32,17 12,17 0,0 Z"/>
+      <line x1="4" y1="0" x2="38" y2="0" stroke="#e4f6f1" stroke-width="2.4"/>
+    </g>
+  </g>
+</svg>

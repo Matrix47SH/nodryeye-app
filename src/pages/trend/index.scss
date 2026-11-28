@@ -1,0 +1,469 @@
+/* ============================================================
+   Trend - 趋势页（Apple Health 风格）
+   ============================================================ */
+
+.trend {
+  padding-top: var(--s-4);
+  padding-bottom: calc(var(--s-7) + env(safe-area-inset-bottom));
+}
+
+/* --- 顶部切换 --- */
+.trend-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--s-5);
+}
+
+.trend-mode-tabs {
+  display: flex;
+  background: var(--bg-card);
+  border-radius: var(--r-pill);
+  padding: 4rpx;
+  border: 1rpx solid rgba(60, 60, 67, 0.08);
+}
+
+.trend-mode-tab {
+  padding: 8rpx 20rpx;
+  border-radius: var(--r-pill);
+  transition: all 0.2s ease;
+
+  &--active {
+    background: var(--ink);
+
+    .trend-mode-tab-text {
+      color: #FFFFFF;
+    }
+  }
+}
+
+.trend-mode-tab-text {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+
+.trend-range-tabs {
+  display: flex;
+  gap: 4rpx;
+}
+
+.trend-range-tab {
+  padding: 6rpx 14rpx;
+  border-radius: var(--r-pill);
+  background: var(--bg-card);
+  border: 1rpx solid rgba(60, 60, 67, 0.08);
+  transition: all 0.2s ease;
+
+  &--active {
+    background: var(--ink);
+    border-color: var(--ink);
+
+    .trend-range-tab-text {
+      color: #FFFFFF;
+    }
+  }
+}
+
+.trend-range-tab-text {
+  font-size: var(--fs-xs);
+  color: var(--ink);
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+
+/* ============================================================
+   Dashboard 缩略图卡片（白色卡片，不是黑色）
+   ============================================================ */
+
+.trend-dash {
+  background: var(--bg-card);
+  border-radius: var(--r-2xl);
+  padding: var(--s-5);
+  margin-bottom: var(--s-4);
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
+  transition: all 0.2s ease;
+  border: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &:active {
+    transform: scale(0.99);
+  }
+}
+
+.trend-dash-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--s-4);
+}
+
+.trend-dash-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.trend-dash-eyebrow {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  letter-spacing: 0.32em;
+  font-weight: 700;
+}
+
+.trend-dash-title {
+  font-size: var(--fs-md);
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.trend-dash-period {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.trend-dash-arrow {
+  font-size: var(--fs-md);
+  color: var(--ink-faint);
+  margin-left: 8rpx;
+}
+
+.trend-dash-heat {
+  margin-bottom: var(--s-3);
+}
+
+.trend-dash-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: var(--s-3);
+  border-top: 1rpx solid rgba(60, 60, 67, 0.06);
+}
+
+.trend-dash-legend {
+  display: flex;
+  gap: var(--s-3);
+}
+
+.trend-dash-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.trend-dash-legend-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 4rpx;
+}
+
+.trend-dash-legend-bar {
+  width: 4rpx;
+  height: 14rpx;
+  border-radius: 1rpx;
+}
+
+.trend-dash-legend-text {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.trend-dash-hint {
+  font-size: var(--fs-xs);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* ============================================================
+   色彩图例
+   ============================================================ */
+
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+  padding: var(--s-3);
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  border: 1rpx solid rgba(60, 60, 67, 0.06);
+}
+
+.trend-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.trend-legend-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: var(--r-sm);
+}
+
+.trend-legend-label {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+}
+
+/* ============================================================
+   日序列
+   ============================================================ */
+
+.trend-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.trend-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  background: var(--bg-card);
+  border-radius: var(--r-md);
+  border: 1rpx solid rgba(60, 60, 67, 0.06);
+
+  &--expandable {
+    cursor: pointer;
+  }
+
+  &--missing {
+    opacity: 0.5;
+  }
+}
+
+.trend-row-date {
+  flex: 0 0 80rpx;
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.trend-row-missing-dot {
+  flex: 1;
+  height: 8rpx;
+  border-radius: var(--r-pill);
+  background: var(--bg-secondary);
+}
+
+.trend-row-bar-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 28rpx;
+  background: var(--bg-secondary);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  padding: 0 4rpx;
+  gap: 3rpx;
+}
+
+.trend-row-segment {
+  height: 100%;
+  border-radius: var(--r-sm);
+  transition: width 0.3s ease;
+}
+
+.trend-row-value {
+  flex: 0 0 80rpx;
+  text-align: right;
+  font-size: var(--fs-md);
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-feature-settings: 'tnum';
+
+  &--zero {
+    color: var(--ink-muted);
+  }
+}
+
+/* --- 时段颜色 --- */
+.trend-seg--1 { background: #5C7A6F; }
+.trend-seg--2 { background: #A8BFB6; }
+.trend-seg--3 { background: #8B6F4E; }
+.trend-seg--4 { background: #B8704C; }
+.trend-seg--5 { background: #3D5C50; }
+
+.trend-seg--backfill {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: repeating-linear-gradient(
+      -45deg,
+      transparent,
+      transparent 4rpx,
+      rgba(255, 255, 255, 0.15) 4rpx,
+      rgba(255, 255, 255, 0.15) 8rpx
+    );
+  }
+}
+
+/* ============================================================
+   展开
+   ============================================================ */
+
+.trend-expand {
+  margin: var(--s-2) var(--s-1) var(--s-3);
+  padding: var(--s-4);
+  background: var(--bg-secondary);
+  border-radius: var(--r-md);
+}
+
+.trend-expand-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--s-3);
+  padding-bottom: var(--s-3);
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.08);
+}
+
+.trend-expand-date {
+  font-size: var(--fs-md);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.trend-expand-actions {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.trend-expand-action {
+  padding: 6rpx 16rpx;
+  border-radius: var(--r-pill);
+  background: var(--bg-card);
+
+  &--delete {
+    color: var(--health-1);
+    border: 1rpx solid var(--health-1);
+  }
+}
+
+.trend-expand-readonly {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.trend-expand-empty {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  text-align: center;
+  padding: var(--s-3) 0;
+}
+
+.trend-record {
+  margin-bottom: var(--s-3);
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.trend-record-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.trend-record-slot {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.trend-record-time {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.trend-record-source {
+  font-size: var(--fs-xs);
+  color: var(--warning);
+  background: rgba(201, 152, 90, 0.15);
+  padding: 2rpx 10rpx;
+  border-radius: var(--r-pill);
+}
+
+/* 记录行内的编辑按钮（贴右） */
+.trend-record-edit {
+  margin-left: auto;
+  padding: 6rpx 18rpx;
+  border-radius: var(--r-pill);
+  background: var(--brand-soft);
+  transition: transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+}
+
+.trend-record-edit-text {
+  font-size: var(--fs-xs);
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+
+.trend-record-symptoms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-bottom: var(--s-1);
+}
+
+.trend-symptom-tag {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  background: var(--bg-card);
+  padding: 4rpx 12rpx;
+  border-radius: var(--r-pill);
+}
+
+.trend-record-interventions {
+  margin-top: var(--s-1);
+}
+
+.trend-intervention-tag {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+/* ============================================================
+   空状态
+   ============================================================ */
+
+.trend-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-8) var(--s-4);
+  text-align: center;
+}
+
+.trend-empty-text {
+  font-size: var(--fs-md);
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  margin-bottom: var(--s-2);
+}
+
+.trend-empty-hint {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+}
