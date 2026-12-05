@@ -157,6 +157,23 @@
   保留「处方」原词 —— 那是「我们不开处方」的保护性表述，改成「用药记录」反而说不通；
   `agent/index.js` 的禁词提示词同理。
   已发布：小程序 upload（主包 662.1KB）· 网页端 deploy 全绿。
+- 2026-12-05 10:20 — 🔴→🟢 Codex · **浏览器线上实测抓出并修复 2 个 P0**（回归测试没抓到，
+  只有真浏览器能暴露）：
+  ① `patients.js` 的 `showError` 既 import 又本地声明 → 整个 ES module 图加载失败，
+  线上后台侧栏空白 + 永远「加载中」（全部角色不可用）。去掉 import 保留行内版。
+  ② 患者详情页 `records` 形状错配：live 返回「日期 → 行数组」对象（症状/干预是拼好
+  字符串），mock 是扁平结构化数组，渲染器只按 mock 形状写死 → `records.forEach is
+  not a function` 整页崩、开方案表单不可达。新增 `web/lib/record-shape.js`
+  `normalizeRecords` 双形状归一化（12/12 单测）。
+  **教训固化成守卫**：`test-web-module-integrity`（import 重名 + vm.SourceTextModule
+  只解析不执行，3/3，已验证能抓到原始 bug 形态）+ `test-record-shape`，
+  均已纳入 `run-regression`。
+  浏览器复测三项 PASS：admin 后台框架（含「会话监管」导航）· 开屏图文表单
+  （「选择图片上传」+ 正文输入）· 患者详情页（打卡记录 208 条正常 + 新建方案表单展开）。
+- 2026-12-05 10:30 — 🟢 Codex · **全量回归 36 通过 / 0 失败 / 0 跳过**（文案合规化后
+  最终状态）+ web 子集复跑 4/0。固定测试账号：admin `13900000009`、
+  DED A `13900000001`（种子密码 `DryEye@2026`）、DED B `13900000002`；
+  API 测试自建账号统一用 `DryEye@Test2026`。
 
 
 ## Pending Deploy Steps
@@ -182,7 +199,7 @@
 | 9 | 🟡 | 小程序码图片缺（落地页扫码弹窗显示兜底文案） | mp 后台生成后放 `web/landing/assets/miniprogram-qrcode.png` | 待补 |
 | 10 | 🟢 | 「AI 问诊」「诊断报告」等诊疗倾向文案 | ✅ 已按拍板改为合规措辞：「AI 问诊」→「AI 健康咨询」·「诊断报告」→「检查报告」·「处方」→「用药记录」（协议与落地页的免责句保留「处方」原词 —— 那是「不提供处方」的保护性表述）。功能不变，仅改文案 | 已处理 |
 | 11 | 🟢 | 落地页引用的旧域名 `traesite.cn` | ✅ 已无残留（全仓 grep 仅剩 deploy.sh 的发布守卫；守卫在每次部署时校验，发布包过检） | 已处理 |
-| 12 | 🟢 | GitHub 私有仓库未建，103 个文件改动未提交 | `git remote add` + `git push` | 待办 |
+| 12 | 🟡 | 版本备份 | ✅ 本地 commit 已完成（2 个恢复点：功能全量 + P0 修复）；GitHub 私有远端按用户拍板暂不建，上线前可再推 | 本地已备份 |
 
 ## Latest Verification
 
