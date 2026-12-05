@@ -1,4 +1,7 @@
-import { api, el, clear, formatRelative, showError } from '/lib/api.js'
+// showError 用本文件的行内版（往表单盒子里插 notice），
+// 不要从 api.js import 同名函数 —— 重复声明会让整个 ES module 图加载失败，
+// 线上表现是侧栏空白 + 永远「加载中」（2026-12-05 实测踩过）。
+import { api, el, clear, formatRelative } from '/lib/api.js'
 
 export async function renderPatients(container, params) {
   const res = await api.patients()

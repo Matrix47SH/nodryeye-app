@@ -1,4 +1,6 @@
 import { api, el, clear, formatDate, formatWeekday } from '/lib/api.js'
+// live 与 mock 的 records 形状不一致（对象 vs 数组），统一走归一化
+import { normalizeRecords } from '/lib/record-shape.js'
 
 const SYMPTOM_LABELS = {
   dry: '干', gritty: '涩', foreign: '异物感', itchy: '痒',
@@ -463,13 +465,14 @@ function todayStr() {
 /* --- 记录列表 --- */
 
 function buildRecords(d) {
+  // live 返回「日期 → 行数组」对象，mock 是扁平数组 —— 归一化后再渲染
+  const records = normalizeRecords(d.records)
+
   const section = el('section', 'section')
   const head = el('div', 'section-head')
   head.appendChild(el('span', 'section-title', '打卡记录'))
-  head.appendChild(el('span', 't-sub', `${(d.records || []).length} 条`))
+  head.appendChild(el('span', 't-sub', `${records.length} 条`))
   section.appendChild(head)
-
-  const records = d.records || []
 
   if (records.length === 0) {
     const empty = el('div', 'empty')
@@ -489,15 +492,16 @@ function buildRecords(d) {
     box.appendChild(h)
 
     const chips = el('div', 'chip-row')
+    // 归一化后条目可能是 {code,severity}（mock）或 {label,severity}（live 解析）—— label 优先
     ;(r.symptoms || []).forEach((s) => {
       const chip = el('span', 'chip')
-      chip.appendChild(document.createTextNode(SYMPTOM_LABELS[s.code] || s.code))
-      chip.appendChild(el('span', 'chip__sev', String(s.severity || '')))
+      chip.appendChild(document.createTextNode(s.label || SYMPTOM_LABELS[s.code] || s.code || ''))
+      if (s.severity) chip.appendChild(el('span', 'chip__sev', String(s.severity)))
       chips.appendChild(chip)
     })
     ;(r.interventions || []).forEach((i) => {
       const chip = el('span', 'chip')
-      chip.appendChild(document.createTextNode(CATEGORY_LABELS[i.category] || i.category))
+      chip.appendChild(document.createTextNode(i.label || CATEGORY_LABELS[i.category] || i.category || ''))
       chips.appendChild(chip)
     })
     box.appendChild(chips)

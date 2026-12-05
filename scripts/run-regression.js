@@ -46,6 +46,8 @@ const SUITE = [
   { name: 'test-ui-b2-doctor', desc: 'UI 医生端' },
   { name: 'test-ui-b3-settlement', desc: 'UI 绑定与结算' },
   { name: 'test-web-smoke', desc: '医生网页冒烟' },
+  { name: 'test-web-module-integrity', desc: '网页模块完整性（重名/语法）' },
+  { name: 'test-record-shape', desc: '打卡记录形状归一化' },
   { name: 'test-shared-consistency', desc: '共享层一致性' },
   { name: 'test-api-ratelimit', desc: 'api 路由与限频' },
   { name: 'test-web-live', desc: '网页 live 模式联调' },
