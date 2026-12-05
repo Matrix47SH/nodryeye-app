@@ -8,7 +8,7 @@ import RewardFeedback from '../../components/RewardFeedback/index'
 import { callCloud, handleCloudError } from '../../utils/cloud'
 import { getSlot, getSlotLabel } from '../../utils/time'
 import { SLOT_LIST, SYMPTOM_LIST, DEFAULT_SEVERITY } from '../../utils/constants'
-import type { Slot, SymptomCode, UserSettings } from '../../utils/types'
+import type { Slot, SymptomCode, UserSettings, DeployedWeapon } from '../../utils/types'
 import { useFontScaleClass } from '../../utils/font-scale'
 import './index.scss'
 
@@ -36,6 +36,7 @@ export default function QuickLogPage() {
     streak: number
     trigger: number
     milestoneDays: number
+    deployed: DeployedWeapon[]
   }>(null)
 
   useEffect(() => {
@@ -134,7 +135,7 @@ export default function QuickLogPage() {
       })) as {
         ok: boolean
         message?: string
-        data?: { earned: number; streak: number; milestoneDays?: number }
+        data?: { earned: number; streak: number; milestoneDays?: number; deployed?: DeployedWeapon[] }
       }
 
       if (!res || !res.ok) {
@@ -147,6 +148,7 @@ export default function QuickLogPage() {
         streak: res.data?.streak || 0,
         trigger: Date.now(),
         milestoneDays: res.data?.milestoneDays || 0,
+        deployed: res.data?.deployed || [],
       })
     } catch (err) {
       handleCloudError(err, '提交失败，请重试')
@@ -168,6 +170,7 @@ export default function QuickLogPage() {
             severity={maxSev}
             trigger={done.trigger}
             milestoneDays={done.milestoneDays}
+            deployed={done.deployed}
           />
 
           <Text className='t-eyebrow'>RECORDED · {slotLabel}</Text>

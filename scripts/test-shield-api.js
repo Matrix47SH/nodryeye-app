@@ -93,6 +93,36 @@ async function main() {
         check('有近期症状 → value 有值', typeof shield.value === 'number', String(shield.value))
       }
     }
+    console.log('\n[2] 今日武器部署清单（submitRecord.deployed）')
+    const submit = await callPatient(mp, 'submitRecord', {
+      slot: 5,
+      symptoms: [{ code: 'dry', severity: 1 }],
+      interventions: [{ category: 'self', item_name: '护盾测试热敷', count: 1 }],
+      note: '',
+      source: 'realtime',
+    })
+    const deployed = submit.result?.data?.deployed
+    check('submitRecord 返回 deployed 数组', Array.isArray(deployed) && deployed.length > 0, JSON.stringify(deployed).slice(0, 120))
+    if (Array.isArray(deployed) && deployed.length > 0) {
+      check(
+        '本次武器在清单里',
+        deployed.some((w) => w.item_name === '护盾测试热敷'),
+        JSON.stringify(deployed.map((w) => w.item_name))
+      )
+      check(
+        'deployed 行含武器字段（名称/归类/定位/描述/能力值）',
+        deployed.every(
+          (w) =>
+            typeof w.item_name === 'string' &&
+            typeof w.attribute_key === 'string' &&
+            typeof w.attribute_label === 'string' &&
+            typeof w.game_tag === 'string' &&
+            typeof w.attribute_desc === 'string' &&
+            typeof w.attribute_power === 'number'
+        ),
+        JSON.stringify(deployed[0] || {})
+      )
+    }
   } finally {
     await mp.close()
   }

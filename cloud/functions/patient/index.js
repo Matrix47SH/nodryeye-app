@@ -332,7 +332,49 @@ function resolveInterventionProduct(catalog, intervention) {
     productId: item.product_id || null,
     qtyPerUse,
     cycleDays,
+    // 主要属性归类（星球护盾「武器」定位，未归类时为空）
+    attributeKey: item.attribute_key || '',
+    attributePower: Number(item.attribute_power) || 0,
+    attributeNote: item.attribute_note || '',
   }
+}
+
+/**
+ * 武器部署清单（星球防护 P2：结算反馈展示）
+ *
+ * 当天（dateStr）全部干预记录 → 按属性归类 + 能力值，
+ * 每件带属性字典描述（游戏化定位）—— 归类信息来自目录快照，未归类如实标记。
+ */
+async function buildDeployedWeapons(openid, dateStr, catalog) {
+  const dayStart = new Date(`${dateStr}T00:00:00`).getTime()
+  const dayEnd = new Date(`${dateStr}T23:59:59`).getTime()
+  const res = await db.collection('intervention_record')
+    .where({ _openid: openid, created_at: _.gte(dayStart).and(_.lte(dayEnd)) })
+    .limit(100)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  const { ATTRIBUTES } = require('./_shared/attributes')
+
+  return (res.data || []).map((r) => {
+    const item = matchInterventionItem(catalog, {
+      itemId: r.item_id || '',
+      name: r.item_name,
+      categoryKey: r.category,
+    }) || {}
+    const key = item.attribute_key || ''
+    const dict = ATTRIBUTES.find((a) => a.key === key) || null
+    return {
+      item_name: r.item_name || '',
+      count: Number(r.count) || 1,
+      attribute_key: key,
+      attribute_label: dict ? dict.label : '',
+      game_tag: dict ? dict.game_tag : '',
+      attribute_desc: dict ? dict.desc : '',
+      attribute_power: Number(item.attribute_power) || 0,
+      attribute_note: item.attribute_note || '',
+    }
+  })
 }
 
 /**
@@ -564,6 +606,8 @@ async function submitRecord(event, payload) {
     recordedAt: recordTs,
     // 本次打卡新增的产品使用记录数（复购链路写入结果）
     usageWritten,
+    // 今日武器部署清单（星球防护 P2）：当天全量干预，按属性归类 + 能力值
+    deployed: await buildDeployedWeapons(openid, dateStr, catalog),
   }
 }
 

@@ -387,6 +387,25 @@ export interface ShieldStatus {
   windowDays: number
 }
 
+/**
+ * 今日武器部署清单（submitRecord 返回的 deployed 字段）
+ *
+ * 当天全量干预按主要属性归类 + 能力值；未归类如实标记（不冒充）。
+ */
+export interface DeployedWeapon {
+  item_name: string
+  count: number
+  attribute_key: string
+  attribute_label: string
+  game_tag: string
+  /** 属性字典描述（该属性是什么） */
+  attribute_desc: string
+  /** 能力值 0-5（0 = 未评） */
+  attribute_power: number
+  /** 该条干预自己的属性描述（机制说明） */
+  attribute_note: string
+}
+
 export interface Product extends AttributeFields {
   _id?: string
   name: string

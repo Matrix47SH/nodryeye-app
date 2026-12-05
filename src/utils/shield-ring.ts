@@ -42,6 +42,53 @@ interface ShieldCenter {
  * @param height CSS 高
  * @param dpr 设备像素比
  */
+/**
+ * 护盾状态词（与首页「星球防护」卡同一套文案）
+ */
+export function shieldStateText(state: string, delta: number): string {
+  if (state === 'thickening') return `护盾增厚${delta > 0 ? ` +${delta}` : ''}`
+  if (state === 'stable') return '护盾稳固'
+  if (state === 'damaged') return `护盾受损 ${delta}`
+  return '记录还不够，先打卡点亮护盾'
+}
+
+/**
+ * 护盾「注入」动效：段从 0 渐长到目标值，环心护盾值同步跳动
+ *
+ * 结算反馈的爽点在「看着护盾被填满」—— 用逐帧重绘模拟，
+ * 不依赖 CSS 动画（Canvas 里没有 transition）。
+ */
+export function animateShieldRing(
+  canvas: any,
+  width: number,
+  height: number,
+  dpr: number,
+  segments: ShieldSegment[],
+  center: ShieldCenter,
+  duration = 700
+): void {
+  if (!canvas) return
+  const start = Date.now()
+  const ease = (t: number) => 1 - Math.pow(1 - t, 3)
+  const step = () => {
+    const t = Math.min(1, (Date.now() - start) / duration)
+    const k = ease(t)
+    drawShieldRing(
+      canvas,
+      width,
+      height,
+      dpr,
+      segments.map((s) => ({ key: s.key, pct: s.pct * k })),
+      {
+        value: center.value === null ? null : Math.round(center.value * k),
+        label: center.label,
+      }
+    )
+    if (t < 1) setTimeout(step, 24)
+  }
+  step()
+}
+
 export function drawShieldRing(
   canvas: any,
   width: number,

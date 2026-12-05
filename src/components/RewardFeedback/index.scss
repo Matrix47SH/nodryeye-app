@@ -107,3 +107,116 @@
   color: var(--brand-deep);
   font-weight: 600;
 }
+
+/* --- 星球护盾注入（P2） --- */
+.rwd-shield {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-3) 0;
+}
+
+.rwd-shield-ring-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.rwd-shield-ring {
+  width: 160px;
+  height: 160px;
+}
+
+.rwd-shield-state {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* --- 今日武器部署清单 --- */
+.rwd-weapons {
+  width: 100%;
+  margin-top: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.rwd-weapons-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.rwd-weapon {
+  border-radius: var(--r-md);
+  background: var(--bg-tertiary);
+  padding: var(--s-2) var(--s-3);
+}
+
+.rwd-weapon-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.rwd-weapon-name {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rwd-weapon-badge {
+  font-size: var(--fs-xs);
+  padding: 0 var(--s-2);
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  background: var(--bg-secondary);
+  color: var(--ink-muted);
+}
+
+/* 属性色与 admin 属性徽章（web/css/app.css .attr-badge--*）同套 */
+.rwd-weapon-badge--inflammation {
+  background: #ffe3e0;
+  color: #c0392b;
+}
+
+.rwd-weapon-badge--tear_film {
+  background: #d9f2fa;
+  color: #0e7490;
+}
+
+.rwd-weapon-badge--symptom {
+  background: #fff1cc;
+  color: #b45309;
+}
+
+.rwd-weapon-badge--nerve {
+  background: #ede4ff;
+  color: #6d28d9;
+}
+
+.rwd-weapon-badge--eyelid {
+  background: #ddf3e4;
+  color: #157f3d;
+}
+
+.rwd-weapon-stars {
+  font-size: var(--fs-xs);
+  color: #e8a33d;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.rwd-weapon-detail {
+  display: block;
+  margin-top: var(--s-2);
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  line-height: 1.6;
+}

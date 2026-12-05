@@ -221,6 +221,19 @@
   Hook 已移至早退之前并留注释。测试：progress-unit **53/53**（+13）·
   shield-api **7/7** · ui-flow **10/10**，均已纳入 run-regression。
   已发布：小程序 upload（主包 678.0KB）· patient/doctor/api 云函数重部署。
+- 2026-12-05 13:20 — 🟢 Codex · **「星球防护状态」P2 打卡结算动效 + 今日武器部署清单**：
+  `submitRecord` 返回 `deployed`（当日全量干预 → 属性归类 + 能力值 + 字典描述，
+  未归类如实标记不冒充）；`RewardFeedback` 新增两块 ——
+  ① 护盾注入动效：Canvas 逐帧「段渐长 + 护盾值跳动」（800ms ease-out，
+  `animateShieldRing`，护盾数据组件自取 getProgress，与首页/进步卡同源）
+  ② 今日武器部署清单：武器名（×N）+ 属性徽章（同 admin 5 色）+ ★能力值，
+  点开展示属性描述（字典）+ 机制备注；未归类显示「未归类 · 待评分」。
+  三个打卡页（symptom / intervention / quick-log）统一接入 deployed。
+  UI 实测（devtools 走真实打卡流）：结算成功态 ✓ · 状态行「护盾受损 -7」·
+  护盾环 Canvas ✓ · 「今日武器部署 · 9 件」· 点开属性描述 ✓。
+  测试：test-shield-api **10/10**（+3 个 deployed 用例）· patient-actions 25/25 ·
+  ui-flow 10/10。已发布：小程序 upload · patient 云函数重部署。
+  注：P2 剩余「星球轻度表情」（增厚微笑/受损转阴）未做，等下一轮。
 
 
 ## Pending Deploy Steps

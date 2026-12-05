@@ -7,6 +7,7 @@ import VoiceInput from '../../components/VoiceInput/index'
 import { getSlot, getSlotLabel } from '../../utils/time'
 import { setTodayPoints, getTotalPoints, setTotalPoints } from '../../store'
 import { SYMPTOM_LIST, DEFAULT_SEVERITY } from '../../utils/constants'
+import type { DeployedWeapon } from '../../utils/types'
 import type { SymptomCode, Slot, SymptomItem, UserSettings } from '../../utils/types'
 import { useFontScaleClass } from '../../utils/font-scale'
 import './index.scss'
@@ -41,6 +42,8 @@ export default function SymptomPage() {
   const [submittedAt, setSubmittedAt] = useState(0)
   const [submittedSymptoms, setSubmittedSymptoms] = useState<SymptomItem[]>([])
   const [milestoneDays, setMilestoneDays] = useState(0)
+  /** 今日武器部署清单（星球防护 P2） */
+  const [deployed, setDeployed] = useState<DeployedWeapon[]>([])
 
   useEffect(() => {
     let wakeTime: string | null = null
@@ -94,7 +97,14 @@ export default function SymptomPage() {
       })) as {
         ok: boolean
         message?: string
-        data?: { earned: number; balance: number; todayPoints: number; streak: number; milestoneDays?: number }
+        data?: {
+          earned: number
+          balance: number
+          todayPoints: number
+          streak: number
+          milestoneDays?: number
+          deployed?: DeployedWeapon[]
+        }
       }
 
       if (!res || !res.ok) {
@@ -102,10 +112,11 @@ export default function SymptomPage() {
         return
       }
 
-      const { earned = 0, todayPoints = 0, streak: newStreak = 0, milestoneDays: msDays = 0 } = res.data || {}
+      const { earned = 0, todayPoints = 0, streak: newStreak = 0, milestoneDays: msDays = 0, deployed: weapons = [] } = res.data || {}
       setEarnedPoints(earned)
       setStreak(newStreak)
       setMilestoneDays(msDays)
+      setDeployed(weapons)
       setSubmittedAt(Date.now())
       if (earned > 0) {
         setTodayPoints(todayPoints)
@@ -153,6 +164,7 @@ export default function SymptomPage() {
             severity={maxSev}
             trigger={submittedAt}
             milestoneDays={milestoneDays}
+            deployed={deployed}
           />
 
           <Text className='t-eyebrow'>RECORDED · {slotLabel}</Text>
