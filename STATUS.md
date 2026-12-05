@@ -188,6 +188,23 @@
   不存在拒 · 停用后沉淀保留 · 删除后失效），已纳入 run-regression；
   子集回归 slides/patient/favorites 3/0 + ui-flow 10/10。
   已发布：小程序 upload（主包 673.1KB）· patient/api 云函数重部署。
+- 2026-12-05 11:50 — 🟢 Codex · **产品/干预「主要属性」归类字段（游戏化「武器」底座，
+  用户需求：按干眼病因侧归类，未来做「泪膜护盾」数值计算）**：
+  新共享层 `attributes.js` 属性字典（单一来源）—— 5 个属性：
+  炎症控制（攻击）· 泪膜稳态（护盾）· 症状控制（Buff）· 神经感觉异常（Buff）·
+  眼睑系统（防御），每个带游戏化定位与属性描述。
+  字段三件套（产品 product + 干预 intervention_item 都带）：
+  `attribute_key` 归类 · `attribute_power` 能力值 0-5（0=未评）· `attribute_note` 机制描述。
+  编辑语义：任一字段给了就整组校验写回（只改能力值不清归类）；非法 key / 能力值越界拒。
+  admin UI：产品与干预列表新增「主要属性」列（彩色徽章 + ★ 能力值），
+  表单新增归类下拉（带游戏化定位）+ 能力值 + 属性描述 + 选中属性的字典提示。
+  **口径（用户拍板）**：字段底座 + 属性徽章这一期做；「泪膜护盾」战力计算引擎留到下一期；
+  存量产品/干预**留空待专业归类，不预置**（医学归类由专业人员填，不代填防出错）。
+  字典随列表接口下发（前端零副本，`web/lib/attr-ui.js` 共用控件）；
+  `src/utils/types.ts` 加 `AttributeFields` 接口同步口径。
+  测试 `test-attribute-fields.js` **13/13**（创建/列表/字典/编辑语义/校验/存量降级）+
+  `test-catalog-approval` 17/17 无回归，均已纳入 run-regression。
+  已发布：网页端 deploy 全绿 · 云函数 7 个重部署。
 
 
 ## Pending Deploy Steps

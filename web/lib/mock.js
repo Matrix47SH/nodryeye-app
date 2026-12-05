@@ -130,18 +130,32 @@ function mockOrgFields(body) {
 /* --- Admin 管理：产品（可变，便于本地新建 / 编辑 / 启停） --- */
 
 /**
+ * 主要属性字典（与云函数 _shared/attributes.js 同步；live 模式以接口下发为准）
+ *
+ * 产品/干预对干眼病因侧的归类 + 游戏化「武器」定位（护盾 / 防御 / 攻击 / Buff）。
+ */
+const MOCK_ATTRIBUTES = [
+  { key: 'inflammation', label: '炎症控制', game_tag: '攻击', desc: '对慢性炎症损伤的控制能力（抗炎类干预与产品）' },
+  { key: 'tear_film', label: '泪膜稳态', game_tag: '护盾', desc: '维持泪膜水液 / 脂质 / 黏蛋白稳定的防御增强' },
+  { key: 'symptom', label: '症状控制', game_tag: 'Buff', desc: '缓解干涩、异物感等主观症状的即时增益' },
+  { key: 'nerve', label: '神经感觉异常', game_tag: 'Buff', desc: '针对眼表神经感觉异常（痛觉过敏等）的调节' },
+  { key: 'eyelid', label: '眼睑系统', game_tag: '防御', desc: '睑缘与睑板腺的清洁、疏通与功能维护' },
+]
+
+/**
  * 产品（字段口径同 src/utils/types.ts Product）
  *
  * 产品不再归属机构（没有 org_id）—— 机构与产品不是从属关系，
  * 任何机构都能用系统里的产品。
+ * attribute_* 是主要属性归类（演示数据里给了几条示例归类，真实存量留空待专业归类）。
  */
 const MOCK_PRODUCTS = [
-  { id: 'mock_prod_001', name: '玻璃酸钠滴眼液', brand: '恩颂', category: '药品', spec: '10ml:5mg', duration_days: 30, price: 68, registration_no: '国药准字H20030876', status: 'active', created_at: 1764200000000 },
-  { id: 'mock_prod_002', name: '人工泪液（单支装）', brand: '明视', category: '药品', spec: '0.4ml × 30 支', duration_days: 30, price: 98, registration_no: '国械注准20193640156', status: 'active', created_at: 1764100000000 },
-  { id: 'mock_prod_003', name: '睑板腺热敷眼罩', brand: '恩颂', category: '器械', spec: '10 片/盒', duration_days: 10, price: 58, registration_no: '粤械注准20203140215', status: 'active', created_at: 1764000000000 },
+  { id: 'mock_prod_001', name: '玻璃酸钠滴眼液', brand: '恩颂', category: '药品', spec: '10ml:5mg', duration_days: 30, price: 68, registration_no: '国药准字H20030876', status: 'active', created_at: 1764200000000, attribute_key: 'tear_film', attribute_power: 3, attribute_note: '人工泪液补充水液层，维持泪膜稳态' },
+  { id: 'mock_prod_002', name: '人工泪液（单支装）', brand: '明视', category: '药品', spec: '0.4ml × 30 支', duration_days: 30, price: 98, registration_no: '国械注准20193640156', status: 'active', created_at: 1764100000000, attribute_key: 'tear_film', attribute_power: 3, attribute_note: '' },
+  { id: 'mock_prod_003', name: '睑板腺热敷眼罩', brand: '恩颂', category: '器械', spec: '10 片/盒', duration_days: 10, price: 58, registration_no: '粤械注准20203140215', status: 'active', created_at: 1764000000000, attribute_key: 'eyelid', attribute_power: 4, attribute_note: '热敷软化睑酯，疏通睑板腺' },
   { id: 'mock_prod_004', name: 'Omega-3 软胶囊', brand: '朗清', category: '营养补充', spec: '60 粒/瓶', duration_days: 60, price: 218, registration_no: '国卫食健字20190112', status: 'active', created_at: 1763900000000 },
   { id: 'mock_prod_005', name: '眼部清洁湿巾', brand: '视安', category: '清洁护理', spec: '30 片/盒', duration_days: 30, price: 45, registration_no: '陕械注准20202230118', status: 'active', created_at: 1763800000000 },
-  { id: 'mock_prod_006', name: '环孢素滴眼液', brand: '康明', category: '药品', spec: '0.05% × 30 支', duration_days: 90, price: 328, registration_no: '国药准字H20010921', status: 'disabled', created_at: 1763700000000 },
+  { id: 'mock_prod_006', name: '环孢素滴眼液', brand: '康明', category: '药品', spec: '0.05% × 30 支', duration_days: 90, price: 328, registration_no: '国药准字H20010921', status: 'disabled', created_at: 1763700000000, attribute_key: 'inflammation', attribute_power: 4, attribute_note: '抗炎免疫调节' },
   { id: 'mock_prod_007', name: '蒸汽眼罩（无香型）', brand: '恩颂', category: '器械', spec: '7 片/盒', duration_days: 7, price: 39, registration_no: '粤械注准20203140216', status: 'active', created_at: 1763600000000 },
 ]
 
@@ -2173,8 +2187,26 @@ export async function handle(path, { method = 'GET', body } = {}) {
 
   /* --- Admin：产品管理（字段口径同 listProducts / createProduct / updateProduct） --- */
 
-  /** 产品行 → 返回结构（完整 Product 字段） */
-  const productRow = (x) => ({ ...x })
+  /** 产品行 → 返回结构（完整 Product 字段，属性给默认值防前端炸） */
+  const productRow = (x) => ({
+    ...x,
+    attribute_key: x.attribute_key || '',
+    attribute_power: Number(x.attribute_power) || 0,
+    attribute_note: x.attribute_note || '',
+  })
+
+  /** 属性字段校验（口径同云函数 _shared/attributes.js parseAttributeFields） */
+  const mockAttrFields = (b) => {
+    const key = String(b?.attribute_key || '').trim()
+    if (key && !MOCK_ATTRIBUTES.some((a) => a.key === key)) throw new Error('主要属性取值无效')
+    const power = Number(b?.attribute_power ?? 0)
+    if (!Number.isFinite(power) || power < 0 || power > 5) throw new Error('能力值需在 0-5 之间')
+    return {
+      attribute_key: key,
+      attribute_power: Math.floor(power),
+      attribute_note: String(b?.attribute_note || '').trim().slice(0, 120),
+    }
+  }
 
   /** 非负数值解析：空 → null（必填报错由调用方判断）；非法 / 负数 → NaN */
   const toNonNegative = (value) => {
@@ -2208,6 +2240,7 @@ export async function handle(path, { method = 'GET', body } = {}) {
       duration_days: durationDays,
       price,
       registration_no: registrationNo,
+      ...mockAttrFields(body),
       status: 'active',
       created_at: Date.now(),
     }
@@ -2233,7 +2266,7 @@ export async function handle(path, { method = 'GET', body } = {}) {
       if (tb === null) return -1
       return tb - ta
     })
-    return { products: list.map(productRow), total: list.length }
+    return { products: list.map(productRow), total: list.length, attributes: MOCK_ATTRIBUTES }
   }
 
   if (p.startsWith('/api/admin/products/')) {
@@ -2271,6 +2304,21 @@ export async function handle(path, { method = 'GET', body } = {}) {
       if (n === null || Number.isNaN(n)) throw new Error('产品价格必须是非负数字')
       target.price = n
     }
+    // 主要属性：三个字段任一给了就整组校验写回（其余取现值）
+    if (
+      body?.attribute_key !== undefined ||
+      body?.attribute_power !== undefined ||
+      body?.attribute_note !== undefined
+    ) {
+      Object.assign(
+        target,
+        mockAttrFields({
+          attribute_key: body.attribute_key ?? target.attribute_key,
+          attribute_power: body.attribute_power ?? target.attribute_power,
+          attribute_note: body.attribute_note ?? target.attribute_note,
+        })
+      )
+    }
     return productRow(target)
   }
 
@@ -2306,6 +2354,7 @@ export async function handle(path, { method = 'GET', body } = {}) {
       product_name: productName,
       qty_per_use: Number(body?.qty_per_use) > 0 ? Number(body.qty_per_use) : 1,
       cycle_days: Number(body?.cycle_days) > 0 ? Number(body.cycle_days) : 1,
+      ...mockAttrFields(body),
       source: 'admin',
       scope: 'global',
       status: 'approved',
@@ -2328,6 +2377,7 @@ export async function handle(path, { method = 'GET', body } = {}) {
     return {
       items: list.map((x) => ({ ...x, mine: false, origin: 'intervention_item' })),
       total: list.length,
+      attributes: MOCK_ATTRIBUTES,
     }
   }
 

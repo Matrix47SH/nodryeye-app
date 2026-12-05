@@ -32,6 +32,8 @@ const SUITE = [
   { name: 'test-c1-agent', desc: 'C1 AI Agent 自动回复' },
   { name: 'test-slides-api', desc: '开屏图文 admin CRUD' },
   { name: 'test-slide-favorites', desc: '图文收藏（我的收藏）' },
+  { name: 'test-attribute-fields', desc: '主要属性归类字段' },
+  { name: 'test-catalog-approval', desc: '干预目录审批流' },
   { name: 'test-admin-ops-api', desc: 'Admin 反馈 / 需求 / 终端管理' },
   { name: 'test-terminal-reports', desc: '终端上报通道' },
   { name: 'test-careplan-api', desc: '医生开护理方案' },

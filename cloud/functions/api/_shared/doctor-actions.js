@@ -30,6 +30,8 @@ const { ITEM_ACTIONS } = require('./catalog-actions')
 const tqr = require('./terminal-qrcode')
 // 患者数据授权（需求 13）：申请-同意-期限-撤销 全流程
 const accessGrants = require('./access-grants')
+// 主要属性字典（产品/干预对干眼病因侧的归类，游戏化「武器」底座）
+const attributes = require('./attributes')
 
 /** 积分规则（与 patient 云函数、src/utils/constants.ts 三处同步） */
 const POINTS = {
@@ -2361,6 +2363,8 @@ function formatProductRow(p, orgMap) {
     registration_no: p.registration_no || '',
     // 存量兼容字段：产品不再归属机构，仅回显历史机构名
     legacy_org_name: p.legacy_org_id ? (orgMap.get(p.legacy_org_id) || '') : '',
+    // 主要属性归类（存量未归类时给默认值）
+    ...attributes.toAttributeOut(p),
     status: p.status || 'active',
     // 存量数据可能没有该字段，返回 null 由前端降级显示
     created_at: p.created_at === undefined ? null : p.created_at,
@@ -2425,18 +2429,24 @@ async function listProducts(event, payload) {
   return {
     products: rows.map((r) => formatProductRow(r, orgMap)),
     total: countRes.total,
+    // 主要属性字典随列表下发（单一来源在 attributes.js，前端不自带副本）
+    attributes: attributes.ATTRIBUTES,
   }
 }
 
 /**
  * 新建产品（admin）
  *
- * payload: { name, brand, category, spec, duration_days, price, registration_no }
+ * payload: { name, brand, category, spec, duration_days, price, registration_no,
+ *            attribute_key, attribute_power, attribute_note }
  * 必填：name / duration_days / price；duration_days、price 必须非负；
- * registration_no（注册证号）可选。
+ * registration_no（注册证号）与主要属性归类可选。
  */
 async function createProduct(event, payload) {
   await requireAdminActor(event)
+
+  const attr = attributes.parseAttributeFields(payload)
+  if (attr.error) return attr.error
 
   const p = normalizeProductPayload(payload)
   const name = String(p.name || '').trim().slice(0, 50)
@@ -2465,6 +2475,7 @@ async function createProduct(event, payload) {
       duration_days: durationDays,
       price,
       registration_no: registrationNo,
+      ...attr.data,
       status: 'active',
       // 录入时间：用于列表按录入顺序稳定排序
       created_at: now,
@@ -2480,6 +2491,7 @@ async function createProduct(event, payload) {
     duration_days: durationDays,
     price,
     registration_no: registrationNo,
+    ...attr.data,
     status: 'active',
     created_at: now,
   }
@@ -2527,6 +2539,22 @@ async function updateProduct(event, payload) {
     data.price = n
   }
 
+  // 主要属性归类：三个字段任一给了就整组校验写回（其余取现值，不会误清）
+  const attrProvided = ['attribute_key', 'attribute_power', 'attribute_note'].some(
+    (k) => payload[k] !== undefined
+  )
+  if (attrProvided) {
+    const attr = attributes.parseAttributeFields({
+      attribute_key: payload.attribute_key !== undefined ? payload.attribute_key : doc.attribute_key,
+      attribute_power:
+        payload.attribute_power !== undefined ? payload.attribute_power : doc.attribute_power,
+      attribute_note:
+        payload.attribute_note !== undefined ? payload.attribute_note : doc.attribute_note,
+    })
+    if (attr.error) return attr.error
+    Object.assign(data, attr.data)
+  }
+
   await db.collection('product').doc(id).update({ data })
 
   return {
@@ -2543,6 +2571,7 @@ async function updateProduct(event, payload) {
         : doc.price === undefined ? null : doc.price,
     registration_no:
       data.registration_no !== undefined ? data.registration_no : doc.registration_no || '',
+    ...attributes.toAttributeOut({ ...doc, ...data }),
     status: doc.status || 'active',
     created_at: doc.created_at === undefined ? null : doc.created_at,
   }

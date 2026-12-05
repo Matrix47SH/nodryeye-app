@@ -1,4 +1,5 @@
 import { api, el, clear, showError } from '/lib/api.js'
+import { buildAttrBadge, buildAttrFields, setAttributes } from '/lib/attr-ui.js'
 
 /**
  * Admin：产品管理
@@ -123,6 +124,9 @@ async function loadList(body) {
 
   clear(body)
 
+  // 主要属性字典（单一来源在云函数，表单下拉与徽章都用它）
+  setAttributes(data.attributes)
+
   const products = data.products || []
   if (products.length === 0) {
     body.appendChild(el('div', 'empty', '没有匹配的产品，点击「新建产品」创建'))
@@ -155,7 +159,7 @@ function createdAtText(ts) {
 }
 
 /** 表格列数（编辑行 td.colSpan 对齐用） */
-const COL_COUNT = 10
+const COL_COUNT = 11
 
 function buildTable(products) {
   const table = el('table', 'table')
@@ -165,6 +169,7 @@ function buildTable(products) {
         <th>名称</th>
         <th>品牌</th>
         <th>分类</th>
+        <th>主要属性</th>
         <th>规格</th>
         <th>疗程(天)</th>
         <th>价格</th>
@@ -183,6 +188,11 @@ function buildTable(products) {
     tr.appendChild(el('td', '', prod.name || '—'))
     tr.appendChild(el('td', '', prod.brand || '—'))
     tr.appendChild(el('td', '', prod.category || '—'))
+
+    const tdAttr = el('td')
+    tdAttr.appendChild(buildAttrBadge(prod))
+    tr.appendChild(tdAttr)
+
     tr.appendChild(el('td', '', prod.spec || '—'))
     tr.appendChild(el('td', '', numText(prod.duration_days)))
     tr.appendChild(el('td', '', numText(prod.price)))
@@ -227,7 +237,7 @@ function buildActions(prod, tr) {
 
 /**
  * 产品表单（新建 / 编辑共用）
- * 字段：名称 / 品牌 / 分类 / 规格 / 疗程天数 / 价格 / 注册证号
+ * 字段：名称 / 品牌 / 分类 / 主要属性归类 / 规格 / 疗程天数 / 价格 / 注册证号
  * onCancel：编辑行场景下收起整行（缺省只清空表单）
  */
 function buildProductForm(formWrap, product, onCancel) {
@@ -294,6 +304,9 @@ function buildProductForm(formWrap, product, onCancel) {
   registrationInput.value = product ? product.registration_no || '' : ''
   registrationField.appendChild(registrationInput)
 
+  // 主要属性归类（干眼病因侧 + 能力值 1-5，游戏化「武器」底座）
+  const attrFields = buildAttrFields(product)
+
   const error = el('div', 'notice notice--danger')
   error.hidden = true
 
@@ -341,6 +354,7 @@ function buildProductForm(formWrap, product, onCancel) {
       duration_days: durationDays,
       price,
       registration_no: registrationInput.value.trim(),
+      ...attrFields.values(),
     }
 
     saveBtn.disabled = true
@@ -379,6 +393,7 @@ function buildProductForm(formWrap, product, onCancel) {
   form.appendChild(durationField)
   form.appendChild(priceField)
   form.appendChild(registrationField)
+  form.appendChild(attrFields.wrap)
   form.appendChild(error)
   form.appendChild(actions)
   return form

@@ -1,4 +1,5 @@
 import { api, el, clear, showError } from '/lib/api.js'
+import { buildAttrBadge, buildAttrFields, setAttributes } from '/lib/attr-ui.js'
 
 /**
  * Admin：干预项目管理
@@ -34,7 +35,7 @@ const SOURCE_LABELS = {
 }
 
 /** 表格列数（行内展开的 td.colSpan 对齐用） */
-const COL_COUNT = 8
+const COL_COUNT = 9
 
 /** 当前筛选的分类 key（空 = 全部） */
 let currentCategory = ''
@@ -189,6 +190,9 @@ async function loadList(body) {
 
   clear(body)
 
+  // 主要属性字典（单一来源在云函数，徽章与表单下拉都用它）
+  setAttributes(data.attributes)
+
   const items = data.items || []
   if (items.length === 0) {
     body.appendChild(el('div', 'empty', '没有匹配的干预项目，点击「新建干预项目」创建'))
@@ -239,6 +243,7 @@ function buildTable(items) {
       <tr>
         <th>项目名称</th>
         <th>分类</th>
+        <th>主要属性</th>
         <th>关联产品</th>
         <th>每次用量</th>
         <th>建议疗程(天)</th>
@@ -255,6 +260,11 @@ function buildTable(items) {
     const tr = el('tr')
     tr.appendChild(el('td', '', item.name || '—'))
     tr.appendChild(el('td', '', categoryText(item.category_key)))
+
+    const tdAttr = el('td')
+    tdAttr.appendChild(buildAttrBadge(item))
+    tr.appendChild(tdAttr)
+
     tr.appendChild(el('td', '', productText(item)))
     tr.appendChild(el('td', '', numText(item.qty_per_use)))
     tr.appendChild(el('td', '', numText(item.cycle_days)))
@@ -495,6 +505,10 @@ function buildCreateForm(formWrap) {
   cycleField.appendChild(cycleInput)
   form.appendChild(cycleField)
 
+  // 主要属性归类（干眼病因侧 + 能力值 1-5，游戏化「武器」底座）
+  const attrFields = buildAttrFields(null)
+  form.appendChild(attrFields.wrap)
+
   const error = el('div', 'notice notice--danger')
   error.hidden = true
   form.appendChild(error)
@@ -541,6 +555,7 @@ function buildCreateForm(formWrap) {
         product_id: productSelect.value || null,
         qty_per_use: qtyPerUse,
         cycle_days: cycleDays,
+        ...attrFields.values(),
       })
       clear(formWrap)
       await reloadList()

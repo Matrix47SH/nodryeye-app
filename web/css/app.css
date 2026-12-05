@@ -1051,3 +1051,78 @@
   color: var(--accent);
   word-break: break-all;
 }
+
+/* --- 主要属性归类（产品/干预 · 游戏化「武器」底座） --- */
+.attr-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.attr-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.attr-badge--none {
+  background: var(--bg-tertiary);
+  color: var(--ink-muted);
+}
+
+.attr-badge--inflammation {
+  background: #ffe3e0;
+  color: #c0392b;
+}
+
+.attr-badge--tear_film {
+  background: #d9f2fa;
+  color: #0e7490;
+}
+
+.attr-badge--symptom {
+  background: #fff1cc;
+  color: #b45309;
+}
+
+.attr-badge--nerve {
+  background: #ede4ff;
+  color: #6d28d9;
+}
+
+.attr-badge--eyelid {
+  background: #ddf3e4;
+  color: #157f3d;
+}
+
+.attr-stars {
+  font-size: var(--fs-xs);
+  color: #e8a33d;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.attr-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.attr-controls {
+  display: flex;
+  gap: var(--s-3);
+}
+
+.attr-select {
+  flex: 1;
+}
+
+.attr-hint {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  line-height: 1.6;
+}

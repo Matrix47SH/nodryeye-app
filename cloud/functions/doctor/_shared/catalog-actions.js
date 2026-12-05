@@ -37,6 +37,8 @@ const _ = db.command
 
 const { fail } = require('./db')
 const { resolveActor, requireAdmin, ROLES } = require('./auth')
+// 主要属性字典（干预/产品对干眼病因侧的归类，游戏化「武器」底座）
+const attributes = require('./attributes')
 
 /** 预置分类（与 src/utils/constants.ts INTERVENTION_CATEGORIES 同步） */
 const PRESET_CATEGORIES = [
@@ -539,6 +541,8 @@ function formatItemRow(row, extra = {}) {
     approved_by: row.approved_by || null,
     approved_at: row.approved_at === undefined ? null : row.approved_at,
     rejected_reason: row.rejected_reason || null,
+    // 主要属性归类（存量未归类时给默认值）
+    ...attributes.toAttributeOut(row),
     ...extra,
   }
 }
@@ -652,7 +656,12 @@ async function listInterventionItems(event, payload) {
   // 产品改名后快照会过期 —— 这里按 product_id 回查一次产品表补齐。
   await backfillProductNames(items)
 
-  return { items, total: items.length }
+  return {
+    items,
+    total: items.length,
+    // 主要属性字典随列表下发（单一来源在 attributes.js）
+    attributes: attributes.ATTRIBUTES,
+  }
 }
 
 /**
@@ -691,10 +700,14 @@ async function backfillProductNames(items) {
  *   - admin  建的项目：scope='global' + status='approved'，立即全局生效
  *   - doctor 建的项目：scope='personal' + status='pending'，进审批队列
  *
- * payload: { name, category_key, product_id, qty_per_use, cycle_days }
+ * payload: { name, category_key, product_id, qty_per_use, cycle_days,
+ *            attribute_key, attribute_power, attribute_note }
  */
 async function createInterventionItem(event, payload) {
   const actor = await requireStaffActor(event)
+
+  const attr = attributes.parseAttributeFields(payload)
+  if (attr.error) return attr.error
 
   const name = String((payload && payload.name) || '').trim().slice(0, 30)
   if (!name) return fail('请填写干预项目名称')
@@ -744,6 +757,7 @@ async function createInterventionItem(event, payload) {
       product_name: productName,
       qty_per_use: qtyPerUse,
       cycle_days: cycleDays,
+      ...attr.data,
       // 来源标记：admin 后台新建 / 医生自建（后台「来源」列与审批筛选按此展示）
       source: isAdmin ? 'admin' : 'doctor',
       scope: isAdmin ? 'global' : 'personal',
@@ -764,6 +778,7 @@ async function createInterventionItem(event, payload) {
     product_name: productName,
     qty_per_use: qtyPerUse,
     cycle_days: cycleDays,
+    ...attr.data,
     scope: isAdmin ? 'global' : 'personal',
     status: isAdmin ? 'approved' : 'pending',
   }

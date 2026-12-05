@@ -360,7 +360,20 @@ export interface CarePlan {
 }
 
 /** 产品（只管可购买实体；不再从属于任何机构） */
-export interface Product {
+/**
+ * 主要属性归类（产品 / 干预对干眼病因侧的归类，游戏化「武器」底座）
+ *
+ * attribute_key：inflammation 炎症控制 / tear_film 泪膜稳态 / symptom 症状控制 /
+ *                nerve 神经感觉异常 / eyelid 眼睑系统；空 = 未归类
+ * attribute_power：能力值 0-5（0 = 未评），为未来的「泪膜护盾」数值计算预留
+ */
+export interface AttributeFields {
+  attribute_key?: string
+  attribute_power?: number
+  attribute_note?: string
+}
+
+export interface Product extends AttributeFields {
   _id?: string
   name: string
   brand: string
@@ -381,7 +394,7 @@ export interface Product {
  * 与 Product 的关系：product_id 非空表示该干预由某个产品实现，
  * 患者打卡后自动写入 patient_product_usage，形成复购统计。
  */
-export interface InterventionItem {
+export interface InterventionItem extends AttributeFields {
   _id?: string
   name: string
   category_key: InterventionCategory
