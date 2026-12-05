@@ -1,4 +1,4 @@
-import { api, el, clear, formatRelative } from '/lib/api.js'
+import { api, el, clear, formatRelative, showError } from '/lib/api.js'
 
 export async function renderPatients(container, params) {
   const res = await api.patients()
@@ -48,7 +48,89 @@ function buildToolbar(patients) {
   })
 
   toolbar.appendChild(input)
+  toolbar.appendChild(buildBindButton(toolbar))
   return toolbar
+}
+
+/**
+ * 「绑定患者」按钮 —— 弹层输入 6 位绑定码
+ *
+ * 之前网页端没有这个入口，只能在小程序医生分包里绑定；
+ * 患者在「我的」页出示绑定码却找不到地方输入，这条链路是断的。
+ */
+function buildBindButton(toolbar) {
+  const btn = el('button', 'btn btn--ghost', '绑定患者')
+  btn.addEventListener('click', () => {
+    const input = el('input', 'field-input')
+    input.type = 'text'
+    input.maxLength = 6
+    input.placeholder = '6 位绑定码'
+    input.style.textTransform = 'uppercase'
+
+    const confirm = el('button', 'btn btn--brand', '建立关系')
+    const cancel = el('button', 'btn btn--ghost', '取消')
+
+    const row = el('div', 'chip-row')
+    row.appendChild(input)
+    row.appendChild(confirm)
+    row.appendChild(cancel)
+
+    const box = el('div', 'card')
+    box.appendChild(el('h2', 't-section', '用绑定码建立关系'))
+    box.appendChild(
+      el(
+        'p',
+        't-sub',
+        '请患者在「我的 → 我的绑定码」出示 6 位绑定码，在这里输入即可建立服务关系。'
+      )
+    )
+    box.appendChild(row)
+
+    const close = () => {
+      clear(toolbar.nextSibling)
+      toolbar.nextSibling.appendChild(listHost)
+    }
+
+    confirm.addEventListener('click', async () => {
+      const code = input.value.trim().toUpperCase()
+      if (!code) {
+        showError(box, '请输入绑定码')
+        return
+      }
+      confirm.disabled = true
+      try {
+        const r = await api.bindPatient(code)
+        showSuccess(box, r.created ? '绑定成功' : '该患者已在你的名下')
+        // 绑定后刷新列表：新增的患者要出现在列表里
+        setTimeout(() => location.reload(), 900)
+      } catch (err) {
+        showError(box, `绑定失败：${err.message}`)
+        confirm.disabled = false
+      }
+    })
+    cancel.addEventListener('click', close)
+
+    const listHost = toolbar.nextSibling
+    clear(listHost)
+    listHost.appendChild(box)
+  })
+  return btn
+}
+
+function showSuccess(box, text) {
+  const old = box.querySelector('.notice')
+  if (old) old.remove()
+  const ok = el('div', 'notice notice--success')
+  ok.textContent = text
+  box.appendChild(ok)
+}
+
+function showError(box, text) {
+  const old = box.querySelector('.notice')
+  if (old) old.remove()
+  const err = el('div', 'notice notice--danger')
+  err.textContent = text
+  box.appendChild(err)
 }
 
 /* ------------------------------------------------------------------ */
@@ -61,7 +143,7 @@ function renderList(container, patients) {
     const inner = el('div', 'empty')
     inner.appendChild(el('div', 'empty-icon', '☰'))
     inner.appendChild(el('span', 'empty-text', '没有匹配的患者'))
-    inner.appendChild(el('span', 'empty-hint', '在小程序「我的」页出示绑定码，即可建立关系'))
+    inner.appendChild(el('span', 'empty-hint', '点右上角「绑定患者」用绑定码建立关系'))
     empty.appendChild(inner)
     container.appendChild(empty)
     return

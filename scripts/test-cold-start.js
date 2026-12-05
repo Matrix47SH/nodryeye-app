@@ -145,9 +145,23 @@ async function main() {
     await new Promise((r) => setTimeout(r, 2000))
     const ql = await mp.currentPage()
 
+    // 症状 / 干预两个 chip 列表默认收起（点标题才展开），
+    // 直接 $$('.sc-chip') 拿到的是空数组 —— 必须先点标题展开。
+    const symHead = await ql.$('.sc-head')
+    if (symHead) {
+      await symHead.tap()
+      await new Promise((r) => setTimeout(r, 400))
+    }
     const symChips = await ql.$$('.sc-chip')
-    const intvChips = await ql.$$('.ic-chip')
     if (symChips.length > 0) await symChips[0].tap()
+    await new Promise((r) => setTimeout(r, 300))
+
+    const intvHead = await ql.$('.ic-head')
+    if (intvHead) {
+      await intvHead.tap()
+      await new Promise((r) => setTimeout(r, 400))
+    }
+    const intvChips = await ql.$$('.ic-chip')
     if (intvChips.length > 0) await intvChips[0].tap()
     await new Promise((r) => setTimeout(r, 400))
 

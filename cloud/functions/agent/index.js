@@ -24,6 +24,7 @@ const _ = db.command
 const { respond, fail, today } = require('./_shared/db')
 const points = require('./_shared/points')
 const security = require('./_shared/security')
+const { requireInternalCall } = require('./_shared/internal-auth')
 
 /** 模型标识（可在云开发控制台 → AI → 生文模型 中调整） */
 const AI_MODEL = process.env.AGENT_MODEL || 'hy3'
@@ -107,15 +108,26 @@ async function callModel(userMessage, history = []) {
 /**
  * 内容安全检查
  *
- * 走共享层的 fail-closed 实现：审核服务不可用时返回 false，
- * 由调用方转人工（不丢患者消息，只是不自动回复）。
+ * 返回三态结果（见 _shared/security.js 的 STATUS）：
+ *   'pass' / 'suspicious' → 可用
+ *   'reject'              → 内容违规，Agent 不回复
+ *   'unavailable'         → 审核服务不可用（权限没开通 / 配额耗尽）
+ *
+ * 两种「不可用」的差别很重要：
+ *   - reject      → 内容确实违规，必须拦
+ *   - unavailable → 没法审，不能证明内容安全 —— Agent 不自动回复，转人工。
+ *     Agent 的输出是平台生成内容，没审过就发出去风险更高，所以这里保持保守。
  */
 async function checkContent(text, openid) {
   const result = await security.checkText(text, {
     scene: security.SCENES.CHAT,
     openid: openid || '',
   })
-  return result.ok
+  return {
+    usable: result.ok,
+    status: result.status,
+    reason: result.reason,
+  }
 }
 
 /**
@@ -151,9 +163,16 @@ function needsHuman(reply, patientMessage) {
  */
 async function autoReply({ threadId, patientOpenid, doctorId, patientMessage, thread }) {
   // 1. 内容安全检查（患者消息）
-  const isSafe = await checkContent(patientMessage, patientOpenid)
-  if (!isSafe) {
-    return { reply: null, needsHuman: true }
+  const safety = await checkContent(patientMessage, patientOpenid)
+  if (!safety.usable) {
+    return {
+      reply: null,
+      needsHuman: true,
+      error: {
+        kind: safety.status === 'unavailable' ? 'moderation_unavailable' : 'message_blocked',
+        raw: safety.reason,
+      },
+    }
   }
 
   // 2. 获取会话历史（最近 10 条，用于上下文）
@@ -187,12 +206,15 @@ async function autoReply({ threadId, patientOpenid, doctorId, patientMessage, th
   // 5. AI 生成的回复也必须过内容安全审核
   //    AI 输出属于平台生成内容，违规同样会影响过审与用户。
   if (reply) {
-    const replySafe = await checkContent(reply, patientOpenid)
-    if (!replySafe) {
+    const replySafety = await checkContent(reply, patientOpenid)
+    if (!replySafety.usable) {
       return {
         reply: null,
         needsHuman: true,
-        error: { kind: 'reply_blocked', raw: 'AI 回复未通过内容安全审核' },
+        error: {
+          kind: replySafety.status === 'unavailable' ? 'moderation_unavailable' : 'reply_blocked',
+          raw: replySafety.reason || 'AI 回复未通过内容安全审核',
+        },
       }
     }
   }
@@ -238,6 +260,14 @@ async function handlePatientMessage(event) {
     thread,
   })
 
+  // 诊断信息（排查用）：把 autoReply 的判定过程回传给 patient
+  // 不影响业务，但能让「Agent 为什么没回复」不用猜。
+  const debug = {
+    hasModel: !!(result.model),
+    errorKind: result.error ? result.error.kind : '',
+    errorRaw: result.error ? String(result.error.raw || '').slice(0, 200) : '',
+  }
+
   if (result.reply && !result.needsHuman) {
     const now = Date.now()
 
@@ -247,6 +277,7 @@ async function handlePatientMessage(event) {
         thread_id: threadId,
         from_role: 'agent',
         from_id: 'agent',
+        from_id_type: 'agent',
         content: result.reply,
         cost_points: 0, // Agent 回复免费
         model: result.model || '',
@@ -266,7 +297,7 @@ async function handlePatientMessage(event) {
       },
     })
 
-    return { reply: result.reply, needsHuman: false, model: result.model }
+    return { reply: result.reply, needsHuman: false, model: result.model, debug }
   }
 
   // 需要转人工
@@ -283,7 +314,7 @@ async function handlePatientMessage(event) {
     data: updateData,
   })
 
-  return { reply: null, needsHuman: true }
+  return { reply: null, needsHuman: true, debug }
 }
 
 /**
@@ -383,6 +414,16 @@ const ACTIONS = {
   diagnose,
 }
 
+/**
+ * action → 是否需要内部调用鉴权
+ *
+ * handlePatientMessage 必须鉴权：它能写 message 表、能改 message_thread，
+ * 还能伪造他人身份（threadId + patientOpenid 由客户端传入）。
+ * diagnose 只读（探测模型可用性），但也走同一通道 —— 保持一致，
+ * 避免「诊断接口泄露模型名与错误原文」这类信息泄露。
+ */
+const INTERNAL_ONLY = new Set(['handlePatientMessage', 'diagnose'])
+
 exports.main = respond(async (event) => {
   const action = event.action
   const payload = event.payload || {}
@@ -390,6 +431,10 @@ exports.main = respond(async (event) => {
   const handler = ACTIONS[action]
   if (!handler) {
     return fail(`未知操作：${action}`)
+  }
+
+  if (INTERNAL_ONLY.has(action)) {
+    requireInternalCall(event, 'AI Agent')
   }
 
   return handler(payload)

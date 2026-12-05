@@ -210,11 +210,30 @@
   }
 }
 
+.iv-cell-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
 .iv-cell-text {
   font-size: var(--fs-base);
   color: var(--ink);
   font-weight: 500;
   letter-spacing: 0.02em;
+}
+
+/* 商品标记：提示「该干预由某产品实现」 */
+.iv-cell-badge {
+  padding: 2rpx 12rpx;
+  border-radius: var(--r-pill);
+  border: 1rpx solid var(--ink-faint);
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  line-height: 1.6;
 }
 
 .iv-cell-mark {

@@ -1,4 +1,5 @@
 import { api, el, clear, showError } from '/lib/api.js'
+import { buildAccessRequestButton, buildCommunicationRequestButton } from './access-request.js'
 
 /**
  * 经销商统计（DEO）
@@ -8,9 +9,13 @@ import { api, el, clear, showError } from '/lib/api.js'
  *   产品使用与复购 = patient_product_usage（临期 = next_purchase_date 未来 7 天内）
  * 后端降级字段返回 null，这里显示「—」，不把「取不到」伪装成 0。
  *
+ * 医生表现（doctorDashboard，需求 11）：区域内每个医生的绑定与产品使用计数，
+ * newBindings30d 降序。只出计数，不含患者健康数据。
+ *
  * 匹配关系（getMatchingGraph）：医生 ↔ 终端 ↔ 患者边数据，
  * 按区域（province/city）分组表格呈现，支持按省 / 市筛选（前端过滤）。
  * 只含关系与基础标识，不含患者健康数据（经销商不可访问症状 / 用药明细）。
+ * 每行可申请查看患者数据 / 申请沟通权限（需求 11：派专人沟通须患者批准）。
  */
 export async function renderDeoStats(container) {
   clear(container)
@@ -36,6 +41,8 @@ export async function renderDeoStats(container) {
   clear(container)
   container.appendChild(buildHead(stats))
   container.appendChild(buildStatGrid(stats))
+  // 医生表现在匹配关系上方（dashboard 更重要）
+  container.appendChild(buildDoctorSection(stats.doctorDashboard))
   container.appendChild(buildMatchingSection(graph, graphError))
   container.appendChild(buildDueSection(stats.dueRepurchases))
 }
@@ -73,6 +80,57 @@ function buildStatGrid(s) {
   )
 
   return grid
+}
+
+/* ------------------------------------------------------------------ */
+/* 医生表现（需求 11）：区域内医生绑定与产品使用计数                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 医生表现表
+ *
+ * 口径（buildDoctorDashboard）：区域内每个医生一行，只出计数；
+ * newBindings30d = 近 30 天新增绑定患者数，已按其降序。
+ * 后端降级字段（null）显示「—」，空数据给明确空态。
+ */
+function buildDoctorSection(rows) {
+  const box = el('div', 'card')
+  box.appendChild(el('h2', 't-section', '医生表现'))
+  box.appendChild(el('p', 't-sub', '按近 30 天新增绑定患者数排序 · 只展示计数，不含患者健康数据'))
+
+  const list = rows || []
+  if (list.length === 0) {
+    box.appendChild(el('div', 'empty', '区域内暂无医生-患者绑定关系'))
+    return box
+  }
+
+  const table = el('table', 'table')
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th>医生</th>
+        <th>新增绑定患者（近 30 天）</th>
+        <th>当前患者数</th>
+        <th>产品使用数</th>
+        <th>临期复购</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  `
+  const tbody = table.querySelector('tbody')
+
+  list.forEach((r) => {
+    const tr = el('tr')
+    tr.appendChild(el('td', '', r.doctorName || '—'))
+    tr.appendChild(el('td', 'tnum', fmt(r.newBindings30d)))
+    tr.appendChild(el('td', 'tnum', fmt(r.patientCount)))
+    tr.appendChild(el('td', 'tnum', fmt(r.productUsageCount)))
+    tr.appendChild(el('td', 'tnum', fmt(r.dueRepurchaseCount)))
+    tbody.appendChild(tr)
+  })
+
+  box.appendChild(table)
+  return box
 }
 
 /* ------------------------------------------------------------------ */
@@ -166,11 +224,14 @@ function buildMatchingRows(graph) {
         const province = p.province || terminal?.province || ''
         const city = p.city || terminal?.city || ''
         rows.push({
+          patientId: p.id,
           doctorName: doctorName || '—',
           terminalName: (terminal && terminal.name) || '—',
           userCode: p.userCode || '—',
           province,
           city,
+          // 沟通权限状态（需求 11）：已获批 → 显示「可沟通」+ 发起会话
+          communicationGranted: p.communicationGranted === true,
         })
       })
     })
@@ -208,6 +269,7 @@ function renderGroupedRows(container, rows) {
           <th>医生</th>
           <th>终端</th>
           <th>患者（脱敏绑定码）</th>
+          <th>操作</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -219,6 +281,27 @@ function renderGroupedRows(container, rows) {
       tr.appendChild(el('td', '', r.doctorName))
       tr.appendChild(el('td', '', r.terminalName))
       tr.appendChild(el('td', '', r.userCode))
+
+      // 操作（需求 11 / 13）：经销商默认不开放患者健康数据与患者沟通 ——
+      // 查看检查报告 / 用药记录与派专人沟通都要先向患者申请、患者同意后才可用
+      const tdAccess = el('td')
+      if (r.patientId) {
+        const actions = el('div', 'chip-row')
+        actions.appendChild(buildAccessRequestButton(r.patientId, '申请查看患者数据'))
+        if (r.communicationGranted) {
+          actions.appendChild(el('span', 'tag tag--brand', '可沟通'))
+          const chatBtn = el('button', 'btn btn--ghost', '发起会话')
+          chatBtn.addEventListener('click', () => startDistributorChat(r.patientId, chatBtn))
+          actions.appendChild(chatBtn)
+        } else {
+          actions.appendChild(buildCommunicationRequestButton(r.patientId))
+        }
+        tdAccess.appendChild(actions)
+      } else {
+        tdAccess.appendChild(el('span', 't-sub', '—'))
+      }
+      tr.appendChild(tdAccess)
+
       tbody.appendChild(tr)
     })
 
@@ -230,6 +313,27 @@ function renderGroupedRows(container, rows) {
 function regionLabel(province, city) {
   const parts = [province, city].filter(Boolean)
   return parts.length > 0 ? parts.join(' · ') : '未设置区域'
+}
+
+/**
+ * 发起经销商沟通会话（需求 11）
+ *
+ * 前提：该患者已批准「派专人沟通」权限（按钮只在已获批行出现）；
+ * 幂等：同一 (经销商, 患者) 只有一条会话，成功后直接进对话框。
+ */
+async function startDistributorChat(patientId, btn) {
+  if (!patientId) return
+  const originalText = btn.textContent
+  btn.disabled = true
+  btn.textContent = '发起中…'
+  try {
+    const res = await api.startDistributorThread({ patientId })
+    location.hash = `#/threads/${res.threadId}`
+  } catch (err) {
+    btn.disabled = false
+    btn.textContent = originalText
+    btn.title = `发起会话失败：${err.message}`
+  }
 }
 
 function buildDueSection(dueRepurchases) {

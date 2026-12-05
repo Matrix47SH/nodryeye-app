@@ -3,8 +3,8 @@ import { api, el, clear, showError } from '/lib/api.js'
 /**
  * Admin：运营数据概览
  *
- * 卡片式关键指标：患者总数 / 员工数 / 机构数 / 待审批数，
- * 附近 7 天新增（患者、员工）。
+ * 卡片式关键指标：患者总数 / 用户账号数 / 机构数 / 待审批数，
+ * 附近 7 天新增（患者、用户账号）。
  */
 export async function renderAdminOverview(container) {
   clear(container)
@@ -38,7 +38,7 @@ function buildHead() {
     el(
       'p',
       't-sub page-sub',
-      `${d.getMonth() + 1} 月 ${d.getDate()} 日 · 患者、员工、机构与待审批一览`
+      `${d.getMonth() + 1} 月 ${d.getDate()} 日 · 患者、用户账号、机构与待审批一览`
     )
   )
   return head
@@ -51,7 +51,7 @@ function buildStatGrid(s) {
     stat('患者总数', s.patientCount, '位', `近 7 天新增 ${s.newPatients7d} 位`)
   )
   grid.appendChild(
-    stat('员工数', s.staffCount, '人', `近 7 天新增 ${s.newStaff7d} 人`, 'stat--accent')
+    stat('用户账号数', s.staffCount, '人', `近 7 天新增 ${s.newStaff7d} 人`, 'stat--accent')
   )
   grid.appendChild(
     stat('机构数', s.orgCount, '家', '医院 / 经销商 / 连锁药房')

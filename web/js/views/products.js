@@ -3,9 +3,11 @@ import { api, el, clear, showError } from '/lib/api.js'
 /**
  * Admin：产品管理
  *
- * 产品列表（名称 / 品牌 / 分类 / 规格 / 疗程 / 价格 / 所属机构 / 状态），
- * 按状态、机构、分类筛选；支持新建产品、行内编辑、启用 / 停用。
- * 字段口径同 src/utils/types.ts Product（duration_days / org_id），
+ * 产品 = 可购买实体（不再从属于任何机构，任何机构都能用系统里的产品）。
+ * 列表列：名称 / 品牌 / 分类 / 规格 / 疗程 / 价格 / 注册证号 / 状态 / 录入时间 / 操作，
+ * 按状态、分类筛选；支持新建产品、行内编辑、启用 / 停用。
+ *
+ * 字段口径同 src/utils/types.ts Product（duration_days / registration_no），
  * 数值缺失降级显示「—」，不编造。
  */
 
@@ -16,14 +18,11 @@ const STATUS_FILTERS = [
 ]
 
 let currentStatus = ''
-let currentOrgId = ''
 let currentCategory = ''
 /** 列表容器引用（新建 / 编辑 / 启停后就地刷新用） */
 let listBody = null
 /** 当前展开的「编辑」行（同一时间只展开一行） */
 let openEditRow = null
-/** 机构下拉选项（一次加载，新建表单与行内编辑复用） */
-let orgOptionsPromise = null
 
 export async function renderProducts(container) {
   clear(container)
@@ -32,12 +31,14 @@ export async function renderProducts(container) {
   const formWrap = el('div')
   container.appendChild(buildToolbar(formWrap))
   container.appendChild(buildFilter())
-  container.appendChild(formWrap)
 
   const body = el('div')
   container.appendChild(body)
   listBody = body
   await loadList(body)
+
+  // 新建表单放在列表下方：先看已有产品，需要时再往下展开录入区
+  container.appendChild(formWrap)
 }
 
 /* ------------------------------------------------------------------ */
@@ -82,32 +83,6 @@ function buildFilter() {
     bar.appendChild(btn)
   })
 
-  // 机构筛选
-  const orgSelect = el('select', 'field-input')
-  orgSelect.style.maxWidth = '220px'
-  const allOrgOpt = el('option', '', '全部机构')
-  allOrgOpt.value = ''
-  orgSelect.appendChild(allOrgOpt)
-  loadOrgOptions()
-    .then((orgs) => {
-      orgs.forEach((o) => {
-        const opt = el('option', '', o.name)
-        opt.value = o.id
-        orgSelect.appendChild(opt)
-      })
-      orgSelect.value = currentOrgId
-    })
-    .catch(() => {
-      const opt = el('option', '', '机构列表加载失败')
-      opt.disabled = true
-      orgSelect.appendChild(opt)
-    })
-  orgSelect.addEventListener('change', async () => {
-    currentOrgId = orgSelect.value
-    await reloadList()
-  })
-  bar.appendChild(orgSelect)
-
   // 分类筛选（回车 / 失焦生效）
   const categoryInput = el('input', 'field-input')
   categoryInput.style.maxWidth = '180px'
@@ -139,7 +114,6 @@ async function loadList(body) {
   try {
     data = await api.adminProducts({
       status: currentStatus,
-      orgId: currentOrgId,
       category: currentCategory,
     })
   } catch (err) {
@@ -194,7 +168,7 @@ function buildTable(products) {
         <th>规格</th>
         <th>疗程(天)</th>
         <th>价格</th>
-        <th>所属机构</th>
+        <th>注册证号</th>
         <th>状态</th>
         <th>录入时间</th>
         <th>操作</th>
@@ -212,7 +186,7 @@ function buildTable(products) {
     tr.appendChild(el('td', '', prod.spec || '—'))
     tr.appendChild(el('td', '', numText(prod.duration_days)))
     tr.appendChild(el('td', '', numText(prod.price)))
-    tr.appendChild(el('td', '', prod.org_name || '—'))
+    tr.appendChild(el('td', '', prod.registration_no || '—'))
 
     const tdStatus = el('td')
     tdStatus.appendChild(statusTag(prod.status))
@@ -251,17 +225,9 @@ function buildActions(prod, tr) {
 /* 新建 / 行内编辑（同一张表单，product 为空表示新建）                    */
 /* ------------------------------------------------------------------ */
 
-/** 机构下拉选项（listOrgs，失败不重试，重新打开表单即可恢复） */
-function loadOrgOptions() {
-  if (!orgOptionsPromise) {
-    orgOptionsPromise = api.adminOrgs().then((data) => data.orgs || [])
-  }
-  return orgOptionsPromise
-}
-
 /**
  * 产品表单（新建 / 编辑共用）
- * 字段：名称 / 品牌 / 分类 / 规格 / 疗程天数 / 价格 / 所属机构
+ * 字段：名称 / 品牌 / 分类 / 规格 / 疗程天数 / 价格 / 注册证号
  * onCancel：编辑行场景下收起整行（缺省只清空表单）
  */
 function buildProductForm(formWrap, product, onCancel) {
@@ -320,28 +286,13 @@ function buildProductForm(formWrap, product, onCancel) {
   priceInput.value = product && typeof product.price === 'number' ? String(product.price) : ''
   priceField.appendChild(priceInput)
 
-  const orgField = el('div', 'field')
-  orgField.appendChild(el('label', 'field-label', '所属机构（选填）'))
-  const orgSelect = el('select', 'field-input')
-  const noneOpt = el('option', '', '（无）')
-  noneOpt.value = ''
-  orgSelect.appendChild(noneOpt)
-  orgField.appendChild(orgSelect)
-
-  loadOrgOptions()
-    .then((orgs) => {
-      orgs.forEach((o) => {
-        const opt = el('option', '', o.name)
-        opt.value = o.id
-        orgSelect.appendChild(opt)
-      })
-      orgSelect.value = product ? product.org_id || '' : ''
-    })
-    .catch(() => {
-      const opt = el('option', '', '机构列表加载失败，请收起后重试')
-      opt.disabled = true
-      orgSelect.appendChild(opt)
-    })
+  const registrationField = el('div', 'field')
+  registrationField.appendChild(el('label', 'field-label', '注册证号（选填）'))
+  const registrationInput = el('input', 'field-input')
+  registrationInput.placeholder = '如：粤械注准20203140215'
+  registrationInput.maxLength = 50
+  registrationInput.value = product ? product.registration_no || '' : ''
+  registrationField.appendChild(registrationInput)
 
   const error = el('div', 'notice notice--danger')
   error.hidden = true
@@ -389,7 +340,7 @@ function buildProductForm(formWrap, product, onCancel) {
       spec: specInput.value.trim(),
       duration_days: durationDays,
       price,
-      org_id: orgSelect.value || null,
+      registration_no: registrationInput.value.trim(),
     }
 
     saveBtn.disabled = true
@@ -427,7 +378,7 @@ function buildProductForm(formWrap, product, onCancel) {
   form.appendChild(specField)
   form.appendChild(durationField)
   form.appendChild(priceField)
-  form.appendChild(orgField)
+  form.appendChild(registrationField)
   form.appendChild(error)
   form.appendChild(actions)
   return form

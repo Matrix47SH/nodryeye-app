@@ -1,0 +1,113 @@
+/* ============================================================
+   Terminal Bind - 扫码绑定药店
+   ============================================================ */
+
+.tbind {
+  padding-top: var(--s-2);
+}
+
+.tbind-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--s-7) var(--s-5);
+  margin-top: var(--s-6);
+}
+
+.tbind-badge {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--s-5);
+}
+
+.tbind-badge--danger {
+  background: var(--danger-soft);
+}
+
+.tbind-badge-icon {
+  font-size: 56rpx;
+  font-weight: 700;
+  color: var(--brand);
+  line-height: 1;
+}
+
+.tbind-badge--danger .tbind-badge-icon {
+  color: var(--danger);
+}
+
+.tbind-title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  margin-bottom: var(--s-3);
+}
+
+.tbind-terminal {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: var(--s-2);
+}
+
+.tbind-org {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  margin-bottom: var(--s-1);
+}
+
+.tbind-region {
+  font-size: var(--fs-sm);
+  color: var(--ink-faint);
+}
+
+.tbind-error {
+  font-size: var(--fs-base);
+  color: var(--danger);
+  margin-bottom: var(--s-3);
+}
+
+.tbind-hint {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  margin-top: var(--s-4);
+  line-height: 1.5;
+}
+
+.tbind-tip {
+  margin-top: var(--s-6);
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--bg-secondary);
+}
+
+.tbind-tip-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  line-height: 1.55;
+}
+
+/* --- 加载中 --- */
+.tbind-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-6) 0;
+}
+
+.tbind-loading-icon {
+  font-size: 64rpx;
+  line-height: 1;
+}
+
+.tbind-loading-text {
+  font-size: var(--fs-base);
+  color: var(--ink-muted);
+}

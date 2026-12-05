@@ -23,6 +23,13 @@ const { assertPatientInScope, listDoctorPatientIds } = require('./scope')
 const security = require('./security')
 const points = require('./points')
 const { aggregateCells, computeStats, toDateStr } = require('./heatmap')
+const tp = require('./thread-participants')
+// 干预项目目录 action（两层拆分：干预项目 ↔ 产品）
+const { ITEM_ACTIONS } = require('./catalog-actions')
+// 终端扫码绑定（scene 协议与患者端共用，见 patient/index.js 的 bindTerminalByScan）
+const tqr = require('./terminal-qrcode')
+// 患者数据授权（需求 13）：申请-同意-期限-撤销 全流程
+const accessGrants = require('./access-grants')
 
 /** 积分规则（与 patient 云函数、src/utils/constants.ts 三处同步） */
 const POINTS = {
@@ -33,6 +40,32 @@ const POINTS = {
 const SYMPTOM_LABELS = {
   dry: '干', gritty: '涩', foreign: '异物感', itchy: '痒',
   burning: '灼烧', stinging: '刺痛', pain: '疼痛', red: '红', swollen: '肿',
+}
+
+/**
+ * 记录「内容审核服务不可用」
+ *
+ * 审核服务挂着的时候我们放行内容（否则 UGC 全瘫），但必须留痕 ——
+ * 运营要能看出「审核一直没通」，审计也要有据可查。
+ */
+async function recordModerationUnavailable(actor, action, content) {
+  try {
+    await db.collection('audit_log').add({
+      data: {
+        actor_id: (actor && (actor.sid || actor.openid)) || 'unknown',
+        actor_role: (actor && actor.role) || 'unknown',
+        action: `moderation_unavailable:${action}`,
+        detail: {
+          reason: 'openapi unavailable (-604101 等)',
+          preview: String(content || '').slice(0, 40),
+        },
+        created_at: Date.now(),
+      },
+    })
+  } catch (err) {
+    // 审计写失败不阻断主流程
+    console.error('[audit] 记录审核不可用失败:', err && err.message ? err.message : err)
+  }
 }
 
 /**
@@ -53,6 +86,79 @@ async function requireDoctor(event) {
     throw err
   }
   return actor
+}
+
+/**
+ * 取得会话参与方身份（医生 / 终端 / 经销商 / Admin）
+ *
+ * 与 requireDoctor 的差别：
+ *   - requireDoctor 只放行 doctor + admin（患者数据、护理方案等业务）
+ *   - requireParticipant 额外放行 terminal 与 distributor，
+ *     因为需求 3「终端（单店）应在后台和本终端患者对话」
+ *
+ * 注意：放行的是「身份」，能看哪些会话仍由 participants 精确匹配决定，
+ * 经销商依然拿不到患者健康数据（见 assertPatientInScope）。
+ */
+async function requireParticipant(event) {
+  const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
+  if (!actor || actor.type !== 'staff') {
+    const err = new Error('未登录或登录已过期')
+    err.statusCode = 401
+    throw err
+  }
+  const allowed = [ROLES.DOCTOR, ROLES.TERMINAL, ROLES.DISTRIBUTOR, ROLES.ADMIN]
+  if (!allowed.includes(actor.role)) {
+    const err = new Error('无权访问会话功能')
+    err.statusCode = 403
+    throw err
+  }
+  return actor
+}
+
+/**
+ * 断言 actor 是该会话的参与方
+ *
+ * 归属判定以 participants 为准（老会话回落到 doctor_id），
+ * 终端额外校验「只能访问自己终端名下的会话」——
+ * 单店账号不该看到同连锁其他网点的聊天记录。
+ *
+ * @throws 403
+ */
+function assertThreadParticipant(actor, thread) {
+  // Admin 监管视图：平台运营者可查看任意会话（配合 loadParticipantThreads 的全量列表）
+  if (actor.role === ROLES.ADMIN) return tp.normalizeParticipants(thread)
+
+  const participants = tp.normalizeParticipants(thread)
+  const staff = tp.findStaffParticipant(participants, actor.sid)
+
+  if (staff) {
+    // 单店终端：会话必须挂在 actor 自己的终端上
+    if (actor.role === ROLES.TERMINAL && actor.terminalId) {
+      const threadTerminalId = staff.terminal_id || thread.terminal_id || ''
+      if (threadTerminalId && threadTerminalId !== actor.terminalId) {
+        const err = new Error('无权访问该会话')
+        err.statusCode = 403
+        throw err
+      }
+    }
+    return participants
+  }
+
+  const err = new Error('无权访问该会话')
+  err.statusCode = 403
+  throw err
+}
+
+/** 会话对方（患者）信息 */
+async function resolveThreadPatient(thread) {
+  const patientId = thread.patient_id || (tp.findPatientParticipant(tp.normalizeParticipants(thread)) || {}).id
+  if (!patientId) return { patientId: '', profile: {} }
+
+  const profileRes = await db.collection('patient_profile')
+    .doc(patientId)
+    .get()
+    .catch(() => null)
+  return { patientId, profile: (profileRes && profileRes.data) || {} }
 }
 
 /**
@@ -255,11 +361,142 @@ async function getMe(event) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 打卡率 / 症状改善率 / 干预依从性（需求 12）                          */
+/* ------------------------------------------------------------------ */
+
+/** 保留 1 位小数 */
+function round1(n) {
+  return Math.round(n * 10) / 10
+}
+
+/**
+ * 连续打卡天数（口径同 patient 端 calcStreak）
+ *
+ * day_status 里 has_record / no_symptom 都算「已打卡」；
+ * 今天还没记录不算断签，从昨天继续往回数。
+ *
+ * @param {Set<string>} recordedDates 已打卡日期串集合（YYYY-MM-DD）
+ */
+function calcCheckinStreak(recordedDates) {
+  let streak = 0
+  const cursor = new Date()
+  for (let i = 0; i < 400; i++) {
+    const key = formatDate(cursor)
+    if (recordedDates.has(key)) {
+      streak++
+    } else if (i > 0) {
+      break
+    }
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return streak
+}
+
+/**
+ * 症状严重度「近 14 天 vs 前 14 天」分窗汇总（症状改善率口径，需求 12）
+ *
+ *   近 14 天 = 含今天往前 14 天；前 14 天 = 再往前 14 天
+ *   每条症状记录里的每个症状条目（severity）计入其所在窗口
+ *
+ * @param {Array} rows symptom_record 行（created_at + symptoms[].severity）
+ * @param {Function} keyOf 分组键（工作台按 openid；患者详情固定一个 key）
+ * @returns {Map<string, {prevSum, prevN, recSum, recN}>}
+ */
+function groupSeverityWindows(rows, keyOf) {
+  const recentStart = new Date(`${daysAgo(13)}T00:00:00`).getTime()
+  const recentEnd = new Date(`${daysAgo(0)}T23:59:59`).getTime()
+  const prevStart = new Date(`${daysAgo(27)}T00:00:00`).getTime()
+  const prevEnd = new Date(`${daysAgo(14)}T23:59:59`).getTime()
+
+  const map = new Map()
+  ;(rows || []).forEach((r) => {
+    const key = keyOf(r)
+    if (!key || !r.created_at) return
+    const inPrev = r.created_at >= prevStart && r.created_at <= prevEnd
+    const inRecent = r.created_at >= recentStart && r.created_at <= recentEnd
+    if (!inPrev && !inRecent) return
+
+    const entry = map.get(key) || { prevSum: 0, prevN: 0, recSum: 0, recN: 0 }
+    ;(r.symptoms || []).forEach((s) => {
+      const sev = Number(s.severity) || 0
+      if (inPrev) {
+        entry.prevSum += sev
+        entry.prevN += 1
+      } else {
+        entry.recSum += sev
+        entry.recN += 1
+      }
+    })
+    map.set(key, entry)
+  })
+  return map
+}
+
+/**
+ * 分窗汇总 → 症状改善判定
+ *
+ * 数据不足（任一窗口 0 条症状）不参与判定 —— 改善率分母只算数据足够的患者。
+ */
+function toSeverityTrend(entry) {
+  const prevCount = entry ? entry.prevN : 0
+  const recentCount = entry ? entry.recN : 0
+  if (!entry || entry.prevN === 0 || entry.recN === 0) {
+    return { sufficient: false, prevAvg: 0, recentAvg: 0, change: 0, prevCount, recentCount, improved: false }
+  }
+  const prevAvg = round1(entry.prevSum / entry.prevN)
+  const recentAvg = round1(entry.recSum / entry.recN)
+  return {
+    sufficient: true,
+    prevAvg,
+    recentAvg,
+    change: round1(recentAvg - prevAvg),
+    prevCount,
+    recentCount,
+    improved: recentAvg < prevAvg,
+  }
+}
+
+/**
+ * 干预依从性（近 30 天，需求 12）
+ *
+ * 口径：
+ *   - actual 实际 = 近 30 天里有任一 intervention_record 的天数
+ *   - planned 计划 = 生效护理方案（status=active）的计划天数，
+ *     取条目 duration_days 的最大值（方案周期），上限 30；无生效方案按 30 天算
+ *   - days 近 30 天逐日明细，供前端画依从性格子
+ *
+ * @param {Map<string, Array>} intByDate 日期 → 干预记录数组
+ * @param {Array} plans care_plan 行
+ */
+function buildInterventionAdherence(intByDate, plans) {
+  const windowDates = []
+  for (let i = 29; i >= 0; i--) windowDates.push(daysAgo(i))
+
+  const days = windowDates.map((date) => {
+    const count = (intByDate.get(date) || []).length
+    return { date, done: count > 0, count }
+  })
+  const actual = days.filter((d) => d.done).length
+
+  let planned = 0
+  ;(plans || []).forEach((p) => {
+    if (p.status !== 'active') return
+    const maxDuration = (p.items || []).reduce((m, i) => Math.max(m, Number(i.duration_days) || 0), 0)
+    if (maxDuration > planned) planned = maxDuration
+  })
+  // 无生效方案（或方案没有周期信息）按 30 天算；上限 30（窗口就是 30 天）
+  planned = planned > 0 ? Math.min(planned, 30) : 30
+
+  return { actual, planned, rate: planned > 0 ? actual / planned : 0, days }
+}
+
 /**
  * 看板指标
  *
  * DED 看板：待回复消息数 · 我的患者数/近7天活跃数 ·
- * 依从性分布（近7天记录天数 0/1-3/4-7 天人数）· 患者群高发时段 · 消息响应时长中位数
+ * 依从性分布（近7天记录天数 0/1-3/4-7 天人数）· 患者群高发时段 · 消息响应时长中位数 ·
+ * 今日打卡率（需求 12）· 症状改善率（需求 12）
  */
 async function getDashboard(event) {
   const actor = await requireDoctor(event)
@@ -274,6 +511,8 @@ async function getDashboard(event) {
       peakSlots: [],
       medianResponseMinutes: 0,
       planCount: 0,
+      todayCheckinRate: { checkedIn: 0, total: 0, rate: 0 },
+      improvementRate: { improved: 0, evaluated: 0, rate: 0 },
     }
   }
 
@@ -349,6 +588,39 @@ async function getDashboard(event) {
     .sort((a, b) => b.count - a.count)
     .slice(0, 3)
 
+  // 今日打卡率（需求 12）：绑定患者中今天有打卡记录（day_status=has_record）的占比
+  const todayRecordedOpenids = new Set(
+    (statusRes.data || [])
+      .filter((r) => r.date === todayStr && r.status === 'has_record')
+      .map((r) => r._openid)
+  )
+  const checkedIn = patientIds.filter((pid) => {
+    const openid = openidByPatient.get(pid)
+    return openid ? todayRecordedOpenids.has(openid) : false
+  }).length
+  const todayCheckinRate = {
+    checkedIn,
+    total: patientIds.length,
+    rate: patientIds.length > 0 ? checkedIn / patientIds.length : 0,
+  }
+
+  // 症状改善率（需求 12）：近 14 天平均严重度低于前 14 天的患者占比
+  // 数据不足（任一窗口没有症状记录）的患者不计入分母
+  const sevByOpenid = groupSeverityWindows(symRes.data || [], (r) => r._openid)
+  let improved = 0
+  let evaluated = 0
+  patientIds.forEach((pid) => {
+    const trend = toSeverityTrend(sevByOpenid.get(openidByPatient.get(pid)))
+    if (!trend.sufficient) return
+    evaluated++
+    if (trend.improved) improved++
+  })
+  const improvementRate = {
+    improved,
+    evaluated,
+    rate: evaluated > 0 ? improved / evaluated : 0,
+  }
+
   // 消息响应时长中位数（医生回复时间 - 患者最后一条消息时间）
   const responseMinutes = []
   for (const t of threads.slice(0, 50)) {
@@ -385,6 +657,8 @@ async function getDashboard(event) {
     peakSlots,
     medianResponseMinutes,
     planCount: (planRes.data || []).length,
+    todayCheckinRate,
+    improvementRate,
   }
 }
 
@@ -468,21 +742,258 @@ async function listPatients(event, payload) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 患者数据授权（需求 13）                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 断言终端人员可查看该患者
+ *
+ * 归属口径与 getTerminalPatients 一致（patient_terminal）：
+ *   - 单店账号：患者挂在本终端名下
+ *   - 连锁总部（isChainHQ）：患者挂在本连锁任一网点
+ *
+ * @throws 403
+ */
+async function assertPatientLinkedToTerminal(actor, patientId) {
+  const deny = () => {
+    const err = new Error('无权访问该患者数据')
+    err.statusCode = 403
+    return err
+  }
+
+  const linkRes = await db.collection('patient_terminal')
+    .where({ patient_id: patientId })
+    .limit(50)
+    .get()
+    .catch(() => ({ data: [] }))
+  const links = linkRes.data || []
+  if (links.length === 0) throw deny()
+
+  if (!isChainHQ(actor)) {
+    if (!actor.terminalId) throw deny()
+    if (!links.some((l) => l.terminal_id === actor.terminalId)) throw deny()
+    return
+  }
+
+  const terminalIds = [...new Set(links.map((l) => l.terminal_id))]
+  const termRes = await db.collection('terminal')
+    .where({ _id: _.in(terminalIds) })
+    .limit(50)
+    .get()
+    .catch(() => ({ data: [] }))
+  if (!(termRes.data || []).some((t) => t.org_id === actor.orgId)) throw deny()
+}
+
+/**
+ * 解析访问者对患者两类医疗数据（检查报告 / 用药记录）的可见性
+ *
+ * 规则（需求 13）：
+ *   - 绑定医生：默认可见（检查报告、用药记录只对绑定医生默认开放）
+ *   - 终端人员 / 未绑定医生（咨询场景）：需患者批准且未过期的授权覆盖对应范围
+ *   - 经销商：永远不可见（scope.js 铁律「经销商永远不能访问患者健康数据」）
+ *   - admin：平台管理角色，与绑定医生同权
+ *
+ * @returns {Promise<{ medical_report: boolean, prescription: boolean }>}
+ */
+async function resolveMedicalAccess(actor, patientId) {
+  const denied = { medical_report: false, prescription: false }
+  if (!actor || !patientId) return denied
+  if (actor.role === ROLES.DISTRIBUTOR) return denied
+  if (actor.role === ROLES.ADMIN) return { medical_report: true, prescription: true }
+
+  if (actor.role === ROLES.DOCTOR) {
+    const boundRes = await db.collection('doctor_patient_binding')
+      .where({ doctor_id: actor.sid, patient_id: patientId, status: 'active' })
+      .limit(1)
+      .get()
+      .catch(() => ({ data: [] }))
+    if (boundRes.data && boundRes.data.length > 0) {
+      return { medical_report: true, prescription: true }
+    }
+  }
+
+  // 终端人员 / 未绑定医生：只认患者批准的有效授权（读时惰性过期）
+  const scope = await accessGrants.assertScope(actor.sid, patientId)
+  return {
+    medical_report: scope.ranges.includes(accessGrants.RANGES.MEDICAL_REPORT),
+    prescription: scope.ranges.includes(accessGrants.RANGES.PRESCRIPTION),
+  }
+}
+
+/**
+ * 检查报告行（medical_report 只存 _openid，先翻译成 patient_id 口径）
+ */
+async function loadMedicalReportRows(patientId, openid) {
+  const targetOpenid = openid || ((await resolvePatientOpenids([patientId])).get(patientId) || '')
+  if (!targetOpenid) return []
+
+  const res = await db.collection('medical_report')
+    .where({ _openid: targetOpenid })
+    .orderBy('created_at', 'desc')
+    .limit(50)
+    .get()
+    .catch(() => ({ data: [] }))
+  return (res.data || []).map((r) => ({
+    id: r._id,
+    name: r.name || '检查报告',
+    type: r.type || 'image',
+    file_id: r.file_id || '',
+    created_at: r.created_at || null,
+  }))
+}
+
+/**
+ * 用药记录行（patient_prescription 按 patient_id + created_at 索引）
+ */
+async function loadPrescriptionRows(patientId) {
+  const res = await db.collection('patient_prescription')
+    .where({ patient_id: patientId })
+    .orderBy('created_at', 'desc')
+    .limit(50)
+    .get()
+    .catch(() => ({ data: [] }))
+  return (res.data || []).map((r) => ({
+    id: r._id,
+    name: r.name || '用药记录',
+    file_id: r.file_id || '',
+    valid_until: r.valid_until || null,
+    created_at: r.created_at || null,
+  }))
+}
+
+/**
+ * 发起患者数据授权申请（医生 / 终端 / 经销商）
+ *
+ * 需求 13：终端人员（及经销商）要看患者的检查报告 / 用药记录，需先向患者申请，
+ * 患者批准后在授权期限内可见。申请人信息只从 actor 解析，绝不读客户端入参。
+ *
+ * payload: { patientId, ranges:[], durationDays, renewFrom? }
+ *   durationDays ∈ 7/30/90/180/365（1周/1月/3月/6月/12个月）
+ *   renewFrom 续期时指向被续期的旧授权记录（新记录写 renew_from）
+ */
+async function requestPatientAccess(event, payload) {
+  const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
+  requireRole(actor, ROLES.DOCTOR, ROLES.TERMINAL, ROLES.DISTRIBUTOR)
+
+  return accessGrants.createRequest(
+    event,
+    {
+      patient_id: String((payload && (payload.patientId || payload.patient_id)) || '').trim(),
+      ranges: (payload && payload.ranges) || [],
+      duration_days: (payload && (payload.durationDays || payload.duration_days)) || null,
+    },
+    {
+      applicantId: actor.sid,
+      applicantRole: actor.role,
+      applicantName: actor.name,
+      applicantTerminalId: actor.terminalId,
+      applicantOrgId: actor.orgId,
+      renewFrom: (payload && (payload.renewFrom || payload.renew_from)) || null,
+    },
+  )
+}
+
+/**
+ * 申请「派专人与患者沟通」权限（经销商，需求 11）
+ *
+ * 这不是医疗数据授权，是「沟通资格」：经销商派专员与患者沟通、叮嘱使用方法，
+ * 默认关闭，须患者批准后才能对该患者发起会话。审批方是患者 ——
+ * 复用 patient_access_grant 的申请 / 批准 / 到期 / 撤销状态机
+ * （范围 communication，见 access-grants.RANGES.COMMUNICATION）。
+ *
+ * payload: { patientId, durationDays, renewFrom? }
+ *   durationDays ∈ 7/30/90/180/365（1周/1月/3月/6月/12个月）
+ */
+async function requestCommunicationAccess(event, payload) {
+  const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
+  requireRole(actor, ROLES.DISTRIBUTOR)
+
+  return accessGrants.createRequest(
+    event,
+    {
+      patient_id: String((payload && (payload.patientId || payload.patient_id)) || '').trim(),
+      ranges: [accessGrants.RANGES.COMMUNICATION],
+      duration_days: (payload && (payload.durationDays || payload.duration_days)) || null,
+    },
+    {
+      applicantId: actor.sid,
+      applicantRole: actor.role,
+      applicantName: actor.name,
+      applicantTerminalId: actor.terminalId,
+      applicantOrgId: actor.orgId,
+      renewFrom: (payload && (payload.renewFrom || payload.renew_from)) || null,
+    },
+  )
+}
+
+/**
+ * 患者用药记录列表（医生 / 终端查看）
+ *
+ * 可见性口径（需求 13，见 resolveMedicalAccess）：
+ *   绑定医生直接可见；终端 / 未绑定医生需有效授权覆盖 prescription；经销商不可见。
+ *
+ * payload: { patientId }
+ */
+async function listPrescriptions(event, payload) {
+  const actor = await requireParticipant(event)
+  const patientId = String((payload && (payload.patientId || payload.patient_id)) || '').trim()
+  if (!patientId) return fail('缺少患者标识')
+
+  const access = await resolveMedicalAccess(actor, patientId)
+  if (!access.prescription) return fail('无权查看该患者用药记录（需患者授权）', 403)
+
+  return { prescriptions: await loadPrescriptionRows(patientId) }
+}
+
+/**
+ * 患者检查报告列表（可见性口径同 listPrescriptions，范围 medical_report）
+ *
+ * payload: { patientId }
+ */
+async function listMedicalReports(event, payload) {
+  const actor = await requireParticipant(event)
+  const patientId = String((payload && (payload.patientId || payload.patient_id)) || '').trim()
+  if (!patientId) return fail('缺少患者标识')
+
+  const access = await resolveMedicalAccess(actor, patientId)
+  if (!access.medical_report) return fail('无权查看该患者检查报告（需患者授权）', 403)
+
+  return { reports: await loadMedicalReportRows(patientId) }
+}
+
 /**
  * 患者详情：档案 + 近 N 天热力图 + 记录明细
+ *
+ * 需求 12 追加：checkinStreak（连续打卡）· recentSymptoms（近 30 天症状频次）·
+ * severityTrend（近 14 天 vs 前 14 天平均严重度，症状改善率的可解释性）·
+ * interventionAdherence（近 30 天干预依从性）· productUsage（产品使用与复购）
  */
 async function getPatientDetail(event, payload) {
-  const actor = await requireDoctor(event)
+  const actor = await requireParticipant(event)
   const patientId = String(payload.patientId || '')
   if (!patientId) return fail('缺少患者标识')
 
-  // 越权防护：必须与该医生有 active 绑定
-  await assertPatientInScope(actor, patientId)
+  // 越权防护（需求 13）：
+  //   医生需与该患者有 active 绑定；终端需患者挂在本终端 / 本连锁
+  //   （症状热力图、干预记录对绑定医生和终端人员默认开放）；
+  //   经销商永远 403（scope.js 铁律「经销商永远不能访问患者健康数据」）
+  if (actor.role === ROLES.TERMINAL) {
+    await assertPatientLinkedToTerminal(actor, patientId)
+  } else {
+    await assertPatientInScope(actor, patientId)
+  }
+
+  // 医疗数据（检查报告 / 用药记录）按角色与患者授权裁剪：
+  //   未获授权时字段缺失（不是空数组），前端据此显示「需患者授权」
+  const medicalAccess = await resolveMedicalAccess(actor, patientId)
 
   const range = [7, 30, 90].includes(Number(payload.range)) ? Number(payload.range) : 30
   const todayStr = today()
-  const startDate = daysAgo(range)
-  const startTs = new Date(`${startDate}T00:00:00`).getTime()
+  // 症状 / 干预记录至少取 30 天：症状改善率（28 天分窗）、干预依从性与近 30 天症状频次
+  // 不随档案的 range 缩小，保证新增指标口径恒定
+  const fetchStart = daysAgo(Math.max(range, 30))
+  const startTs = new Date(`${fetchStart}T00:00:00`).getTime()
   const endTs = new Date(`${todayStr}T23:59:59`).getTime()
 
   const [profileRes, planRes] = await Promise.all([
@@ -494,11 +1005,15 @@ async function getPatientDetail(event, payload) {
       .get(),
   ])
 
+  // 产品使用明细（P1 复购链路）：产品 / 品牌 / 购买与复购信息，口径同 getPatientRepurchaseGroups
+  const usageGroups = await getPatientRepurchaseGroups([patientId])
+  const productUsage = usageGroups.length > 0 ? usageGroups[0].items : []
+
   // 记录集合用 _openid 存，患者档案用 _id —— 必须先翻译
   const profile = (profileRes && profileRes.data) || {}
   const openid = profile.openid || ''
   if (!openid) {
-    return {
+    const base = {
       patientId,
       userCode: profile.user_code || '',
       nickname: profile.nickname || '',
@@ -507,7 +1022,19 @@ async function getPatientDetail(event, payload) {
       stats: { totalCells: 0, symptomCells: 0, interventionCells: 0, avgPeak: 0, severeDays: 0, recordedDays: 0, totalDays: range },
       records: {},
       plans: planRes.data || [],
+      checkinStreak: 0,
+      recentSymptoms: {},
+      severityTrend: toSeverityTrend(null),
+      interventionAdherence: buildInterventionAdherence(new Map(), planRes.data || []),
+      productUsage,
     }
+    if (medicalAccess.medical_report) {
+      base.medical_reports = await loadMedicalReportRows(patientId, openid)
+    }
+    if (medicalAccess.prescription) {
+      base.prescriptions = await loadPrescriptionRows(patientId)
+    }
+    return base
   }
 
   const [symRes, intRes, statusRes] = await Promise.all([
@@ -521,9 +1048,10 @@ async function getPatientDetail(event, payload) {
       .orderBy('created_at', 'desc')
       .limit(500)
       .get(),
+    // day_status 多取一段：连续打卡最多回看 120 天（口径同 patient 端 calcStreak）
     db.collection('day_status')
-      .where({ _openid: openid, date: _.gte(startDate).and(_.lte(todayStr)) })
-      .limit(200)
+      .where({ _openid: openid, date: _.gte(daysAgo(119)).and(_.lte(todayStr)) })
+      .limit(400)
       .get(),
   ])
 
@@ -582,7 +1110,32 @@ async function getPatientDetail(event, payload) {
     records[date] = list
   })
 
-  return {
+  // 连续打卡天数（需求 12）：has_record / no_symptom 都算打卡，今天没记不算断签
+  const recordedDates = new Set(
+    (statusRes.data || [])
+      .filter((r) => r.status === 'has_record' || r.status === 'no_symptom')
+      .map((r) => r.date)
+  )
+  const checkinStreak = calcCheckinStreak(recordedDates)
+
+  // 近 30 天症状频次（需求 12）：症状 code → 次数
+  const recent30Ts = new Date(`${daysAgo(29)}T00:00:00`).getTime()
+  const recentSymptoms = {}
+  ;(symRes.data || []).forEach((r) => {
+    if (r.created_at < recent30Ts) return
+    ;(r.symptoms || []).forEach((s) => {
+      if (!s.code) return
+      recentSymptoms[s.code] = (recentSymptoms[s.code] || 0) + 1
+    })
+  })
+
+  // 症状改善（近 14 天 vs 前 14 天平均严重度）—— 症状改善率的患者级可解释性（需求 12）
+  const severityTrend = toSeverityTrend(groupSeverityWindows(symRes.data || [], () => patientId).get(patientId))
+
+  // 干预依从性（近 30 天，需求 12）
+  const interventionAdherence = buildInterventionAdherence(intByDate, planRes.data || [])
+
+  const result = {
     patientId,
     userCode: profile.user_code || '',
     nickname: profile.nickname || '',
@@ -591,7 +1144,19 @@ async function getPatientDetail(event, payload) {
     stats,
     records,
     plans: planRes.data || [],
+    checkinStreak,
+    recentSymptoms,
+    severityTrend,
+    interventionAdherence,
+    productUsage,
   }
+  if (medicalAccess.medical_report) {
+    result.medical_reports = await loadMedicalReportRows(patientId, openid)
+  }
+  if (medicalAccess.prescription) {
+    result.prescriptions = await loadPrescriptionRows(patientId)
+  }
+  return result
 }
 
 /**
@@ -606,31 +1171,88 @@ function formatTimeOfDay(ts) {
 }
 
 /**
- * 会话列表（医生视角）
+ * 取当前 actor 参与的全部会话
+ *
+ * 两路合并：
+ *   1. participants.id 命中（新版会话，索引 participants_id_last）
+ *   2. doctor_id 命中（老会话，迁移前兜底；迁移后与第 1 路重复，按 id 去重）
+ *
+ * 单店终端额外过滤：只看自己终端名下的会话，不看同连锁其他网点。
  */
-async function listThreads(event, payload) {
-  const actor = await requireDoctor(event)
+async function loadParticipantThreads(actor) {
+  // Admin 监管视图：平台运营者看全量会话（与 replyMessage 的 admin 代回复语义配套）
+  if (actor.role === ROLES.ADMIN) {
+    const allRes = await db.collection('message_thread')
+      .orderBy('last_message_at', 'desc')
+      .limit(100)
+      .get()
+      .catch(() => ({ data: [] }))
+    return allRes.data || []
+  }
 
-  const res = await db.collection('message_thread')
+  const byId = new Map()
+
+  const participantsRes = await db.collection('message_thread')
+    .where({ 'participants.id': actor.sid })
+    .orderBy('last_message_at', 'desc')
+    .limit(100)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  const legacyRes = await db.collection('message_thread')
     .where({ doctor_id: actor.sid })
     .orderBy('last_message_at', 'desc')
     .limit(100)
     .get()
+    .catch(() => ({ data: [] }))
 
-  const threads = res.data || []
+  const merged = [...(participantsRes.data || []), ...(legacyRes.data || [])]
+  merged.forEach((t) => byId.set(t._id, t))
+
+  const threads = [...byId.values()]
+
+  // 单店终端：只保留本终端的会话
+  if (actor.role === ROLES.TERMINAL && actor.terminalId) {
+    return threads.filter((t) => {
+      const participants = tp.normalizeParticipants(t)
+      const staff = tp.findStaffParticipant(participants, actor.sid)
+      const threadTerminalId = (staff && staff.terminal_id) || t.terminal_id || ''
+      return !threadTerminalId || threadTerminalId === actor.terminalId
+    })
+  }
+
+  threads.sort((a, b) => (b.last_message_at || 0) - (a.last_message_at || 0))
+  return threads
+}
+
+/**
+ * 会话列表（参与方视角：医生 / 终端 / 经销商 / Admin）
+ *
+ * 归属判定改用 participants：只要会话的参与方里有自己，就能看到。
+ * 老会话（还没有 participants）回落到 doctor_id 查询，
+ * 迁移脚本跑完后两者等价。
+ */
+async function listThreads(event, payload) {
+  const actor = await requireParticipant(event)
+
+  const threads = await loadParticipantThreads(actor)
   if (threads.length === 0) return { threads: [] }
 
   // 关联患者信息
-  const patientIds = threads.map((t) => t.patient_id)
-  const profileRes = await db.collection('patient_profile')
-    .where({ _id: _.in(patientIds) })
-    .limit(200)
-    .get()
-  const profileMap = new Map((profileRes.data || []).map((p) => [p._id, p]))
+  const patientIds = threads.map((t) => t.patient_id).filter(Boolean)
+  const profileMap = new Map()
+  if (patientIds.length > 0) {
+    const profileRes = await db.collection('patient_profile')
+      .where({ _id: _.in(patientIds) })
+      .limit(200)
+      .get()
+    ;(profileRes.data || []).forEach((p) => profileMap.set(p._id, p))
+  }
 
   return {
     threads: threads.map((t) => {
       const profile = profileMap.get(t.patient_id) || {}
+      const threadType = tp.normalizeThreadType(t)
       return {
         id: t._id,
         patientId: t.patient_id,
@@ -642,6 +1264,10 @@ async function listThreads(event, payload) {
         needsHuman: !!t.needs_human,
         agentUsed: !!t.agent_used,
         resolved: t.resolved === true,
+        // 会话类型 + 对方角色（医生视角对方是患者；终端视角对方也是患者）
+        threadType,
+        counterpartyRole: 'patient',
+        counterpartyName: profile.nickname || profile.user_code || '患者',
         // 结算状态：待患者确认 / 已结算 / 已拒绝
         settlementStatus: t.settlement_status || (t.resolved ? 'settled' : 'none'),
         pendingAmount: t.pending_amount || 0,
@@ -651,22 +1277,28 @@ async function listThreads(event, payload) {
 }
 
 /**
- * 会话详情（医生视角）
+ * 会话详情（参与方视角）
  *
- * 越权：会话的 doctor_id 必须等于当前医生。
+ * 越权：当前登录人必须在会话的 participants 里（老会话回落到 doctor_id）。
  */
 async function getMessages(event, payload) {
-  const actor = await requireDoctor(event)
+  const actor = await requireParticipant(event)
   const threadId = String(payload.threadId || '')
   if (!threadId) return fail('缺少会话标识')
 
   const threadRes = await db.collection('message_thread').doc(threadId).get().catch(() => null)
   const thread = threadRes && threadRes.data
   if (!thread) return fail('会话不存在')
-  if (thread.doctor_id !== actor.sid) {
-    const err = new Error('无权访问该会话')
-    err.statusCode = 403
-    throw err
+  assertThreadParticipant(actor, thread)
+
+  // 经销商型会话：沟通授权撤销后不再可读。
+  // 撤销是患者对「继续被联系」的控制手段，只禁回复不禁查看等于没撤。
+  if (tp.normalizeThreadType(thread) === tp.THREAD_TYPES.DISTRIBUTOR && actor.role === ROLES.DISTRIBUTOR) {
+    const patientId = thread.patient_id || (tp.findPatientParticipant(tp.normalizeParticipants(thread)) || {}).id
+    const ranges = await accessGrants.getEffectiveRanges(actor.sid, patientId)
+    if (!ranges.includes(accessGrants.RANGES.COMMUNICATION)) {
+      return fail('患者已撤销沟通授权，无法查看该会话')
+    }
   }
 
   const res = await db.collection('message')
@@ -675,24 +1307,37 @@ async function getMessages(event, payload) {
     .limit(200)
     .get()
 
-  // 标记医生侧已读
-  if ((thread.doctor_unread || 0) > 0) {
+  // 标记服务方侧已读
+  // Admin 监管浏览不算已读 —— 否则运营翻一眼就把医生的未读角标清了，医生会漏回患者
+  if (actor.role !== ROLES.ADMIN && (thread.doctor_unread || 0) > 0) {
     await db.collection('message_thread').doc(threadId).update({
       data: { doctor_unread: 0 },
     })
   }
 
-  const profileRes = await db.collection('patient_profile')
-    .doc(thread.patient_id)
-    .get()
-    .catch(() => null)
-  const profile = (profileRes && profileRes.data) || {}
+  const { profile } = await resolveThreadPatient(thread)
+
+  // 当前登录人在本会话中的角色（前端据此判断气泡靠左还是靠右）
+  // Admin 不是会话参与方，但代回复记为 doctor（见 replyMessage 的 fromRole 映射），
+  // 所以监管视图统一按 doctor 归位，自己的发言才靠右
+  const staffParticipant = tp.findStaffParticipant(
+    tp.normalizeParticipants(thread),
+    actor.sid
+  )
+  const myRole =
+    actor.role === ROLES.ADMIN
+      ? tp.THREAD_TYPES.DOCTOR
+      : (staffParticipant && staffParticipant.role) || tp.normalizeThreadType(thread)
 
   return {
     threadId,
     patientId: thread.patient_id,
     userCode: profile.user_code || '',
     nickname: profile.nickname || '',
+    threadType: tp.normalizeThreadType(thread),
+    myRole,
+    counterpartyRole: 'patient',
+    counterpartyName: profile.nickname || profile.user_code || '患者',
     resolved: thread.resolved === true,
     // 结算状态：待患者确认 / 已结算 / 已拒绝 / 无
     settlementStatus: thread.settlement_status || (thread.resolved ? 'settled' : 'none'),
@@ -709,18 +1354,23 @@ async function getMessages(event, payload) {
 }
 
 /**
- * 医生回复（产生一笔待结算的护理服务费）
+ * 会话回复
  *
  * 资金模型（两段式结算，避免患者被重复扣费）：
- *   1. DED 回复 → 记入「托管款」pendingAmount，暂不动患者余额
- *   2. 患者点「已解决」→ 从患者余额真正扣款，划入 DED 账户
+ *   1. 服务方回复 → 记入「托管款」pendingAmount，暂不动患者余额
+ *   2. 患者点「已解决」→ 从患者余额真正扣款，划入服务方账户
  *
  * 早期实现是「回复时直接扣患者 5 分 + 划拨时再扣 5 分」，
  * 患者实际付了两遍，且「已解决」由医生点 —— 等于医生给自己发钱。
  * 现在回归方案文档的约定：结算权在患者。
+ *
+ * 计费口径（2026-11-29 拍板）：
+ *   - 医生型会话：回复计 5 分，计入待结算（沿用原口径）
+ *   - 终端 / 经销商型会话：本轮统一 0 分 —— 经销商本就无结算概念，
+ *     终端计费与否待产品定，先不扣分、不进结算，避免误扣患者积分
  */
 async function replyMessage(event, payload) {
-  const actor = await requireDoctor(event)
+  const actor = await requireParticipant(event)
   const threadId = String(payload.threadId || '')
   const content = String(payload.content || '').trim().slice(0, 500)
 
@@ -730,68 +1380,278 @@ async function replyMessage(event, payload) {
   const threadRes = await db.collection('message_thread').doc(threadId).get().catch(() => null)
   const thread = threadRes && threadRes.data
   if (!thread) return fail('会话不存在')
-  if (thread.doctor_id !== actor.sid) {
-    const err = new Error('无权回复该会话')
-    err.statusCode = 403
-    throw err
-  }
+  assertThreadParticipant(actor, thread)
   if (thread.resolved === true) {
     return fail('该咨询已标记为已解决，无法继续回复')
   }
 
-  // 内容安全审核（医生回复也是 UGC，必须过审）
+  // 内容安全审核（回复也是 UGC，必须过审）
+  //   status='reject'      → 内容违规，拦截
+  //   status='unavailable' → 审核服务不可用（权限没开通 / 配额耗尽）。
+  //     这不是内容有问题，放行但打标 + 记审计 —— 否则审核服务一挂，
+  //     医生和患者全都发不出消息。
   const sec = await security.checkText(content, {
     scene: security.SCENES.CHAT,
     openid: thread.patient_openid,
   })
-  if (!sec.ok) {
+  if (!sec.ok && sec.status === security.STATUS.REJECT) {
     return fail(sec.message)
   }
-
-  const cost = POINTS.MESSAGE_REPLY
-  const now = Date.now()
-
-  // 校验患者余额：余额不足时不允许 DED 继续回复（避免做完服务收不到钱）
-  const patientBalance = await points.getBalance(thread.patient_openid, 'patient')
-  if (patientBalance.balance < cost) {
-    return fail('患者积分余额不足，无法回复')
+  if (!sec.ok) {
+    await recordModerationUnavailable(actor, 'doctor_reply', content)
   }
 
-  await db.collection('message').add({
-    data: {
-      thread_id: threadId,
-      from_role: 'doctor',
-      from_id: actor.sid,
-      content,
-      cost_points: cost,
-      created_at: now,
-    },
+  const now = Date.now()
+  const threadType = tp.normalizeThreadType(thread)
+  const isBillable = threadType === tp.THREAD_TYPES.DOCTOR
+  const cost = isBillable ? POINTS.MESSAGE_REPLY : 0
+  const fromRole = actor.role === ROLES.ADMIN ? tp.THREAD_TYPES.DOCTOR : actor.role
+
+  // 经销商型会话：沟通授权到期 / 患者撤销后，不能再继续回复。
+  // 患者随时可撤销沟通资格 —— 撤销后如果还能回，患者就失去了唯一的控制手段。
+  // 医生型会话不受此限（医患关系由 doctor_patient_binding 管理）。
+  if (threadType === tp.THREAD_TYPES.DISTRIBUTOR && actor.role === ROLES.DISTRIBUTOR) {
+    const patientId = thread.patient_id || (tp.findPatientParticipant(tp.normalizeParticipants(thread)) || {}).id
+    const ranges = await accessGrants.getEffectiveRanges(actor.sid, patientId)
+    if (!ranges.includes(accessGrants.RANGES.COMMUNICATION)) {
+      return fail('患者已撤销沟通授权，无法继续回复')
+    }
+  }
+
+  // 校验患者余额：余额不足时不允许继续回复（避免做完服务收不到钱）
+  let patientBalance = null
+  if (isBillable) {
+    patientBalance = await points.getBalance(thread.patient_openid, 'patient')
+    if (patientBalance.balance < cost) {
+      return fail('患者积分余额不足，无法回复')
+    }
+  }
+
+  await tp.appendMessage({
+    threadId,
+    fromRole,
+    fromId: actor.sid,
+    fromIdType: 'staff',
+    content,
+    costPoints: cost,
+    createdAt: now,
   })
 
-  // 累计待结算金额
-  const pendingAmount = (thread.pending_amount || 0) + cost
+  // 累计待结算金额（不计费的会话不动 pending_amount）
+  const pendingAmount = isBillable ? (thread.pending_amount || 0) + cost : thread.pending_amount || 0
 
-  await db.collection('message_thread').doc(threadId).update({
-    data: {
-      last_message_at: now,
-      last_preview: content.slice(0, 50),
-      patient_unread: (thread.patient_unread || 0) + 1,
-      // DED 已回复，不再需要人工
-      needs_human: false,
-      // 医生已回复 → Agent 不再自动回复该会话
-      doctor_replied: true,
-      // 待结算金额（患者确认后才会真正扣款）
-      pending_amount: pendingAmount,
-      // 提示患者确认结算
-      awaiting_settlement: true,
-    },
-  })
+  const updateData = {
+    last_message_at: now,
+    last_preview: content.slice(0, 50),
+    patient_unread: (thread.patient_unread || 0) + 1,
+    // 服务方已回复，不再需要人工
+    needs_human: false,
+  }
+  // 服务方已回复 → Agent 不再自动回复该会话
+  updateData.doctor_replied = true
+  // Admin 代回复：消息已由平台处理，顺手清掉服务方未读（浏览不清，回复才清）
+  if (actor.role === ROLES.ADMIN) {
+    updateData.doctor_unread = 0
+  }
+  if (isBillable) {
+    // 待结算金额（患者确认后才会真正扣款）
+    updateData.pending_amount = pendingAmount
+    // 提示患者确认结算
+    updateData.awaiting_settlement = true
+  }
+
+  await db.collection('message_thread').doc(threadId).update({ data: updateData })
 
   return {
     threadId,
+    fromRole,
     costPoints: cost,
     pendingAmount,
-    patientBalance: patientBalance.balance,
+    patientBalance: patientBalance ? patientBalance.balance : null,
+  }
+}
+
+/**
+ * 终端 / 患者建立会话
+ *
+ * 需求 3：终端（单店）应能与本终端患者沟通。
+ * 两种发起方：
+ *   - 患者侧（小程序）：patientId + terminalId → 找到该终端的员工并建会话
+ *   - 终端侧（后台）：actor 自己就是终端员工，只需 patientId
+ *
+ * 幂等：同一 (terminal, patient) 只有一条会话。
+ */
+async function startTerminalThread(event, payload) {
+  const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
+  if (!actor || actor.type !== 'staff') {
+    const err = new Error('未登录或登录已过期')
+    err.statusCode = 401
+    throw err
+  }
+  if (actor.role !== ROLES.TERMINAL && actor.role !== ROLES.ADMIN) {
+    const err = new Error('仅终端账号可发起终端会话')
+    err.statusCode = 403
+    throw err
+  }
+
+  const patientId = String((payload && payload.patientId) || '').trim()
+  if (!patientId) return fail('缺少患者标识')
+
+  // 终端 id：终端侧发起用自己；管理员可显式指定（供患者侧调用）
+  let terminalId = actor.terminalId || ''
+  const requested = String((payload && payload.terminalId) || '').trim()
+  if (requested) {
+    if (actor.role === ROLES.TERMINAL && actor.terminalId && requested !== actor.terminalId) {
+      const err = new Error('无权访问该终端')
+      err.statusCode = 403
+      throw err
+    }
+    terminalId = requested
+  }
+  if (!terminalId) return fail('当前账号未关联终端')
+
+  const terminalRes = await db.collection('terminal').doc(terminalId).get().catch(() => null)
+  const terminal = terminalRes && terminalRes.data
+  if (!terminal) return fail('终端不存在')
+
+  const profileRes = await db.collection('patient_profile')
+    .doc(patientId)
+    .get()
+    .catch(() => null)
+  const profile = (profileRes && profileRes.data) || {}
+  if (!profile.openid && !profile._id) return fail('患者不存在')
+
+  const result = await tp.createOrReuseThread({
+    threadType: tp.THREAD_TYPES.TERMINAL,
+    serviceId: actor.sid,
+    serviceName: actor.name || terminal.name || '',
+    terminalId,
+    orgId: terminal.org_id || actor.orgId || null,
+    patientId,
+    patientOpenid: profile.openid || '',
+    patientName: profile.nickname || '',
+  })
+
+  return {
+    threadId: result.threadId,
+    created: result.created,
+    terminalId,
+    terminalName: terminal.name || '',
+    patientId,
+    userCode: profile.user_code || '',
+    nickname: profile.nickname || '',
+  }
+}
+
+/**
+ * 经销商与患者建立会话（需求 11：派专人沟通，须患者批准）
+ *
+ * 与终端会话的差别：终端与本终端患者沟通默认可用（需求 3），
+ * 经销商默认不可与患者沟通 —— 必须先有患者批准的 communication 授权
+ * （requestCommunicationAccess → 患者批准），批准后才能发起会话。
+ * admin 为平台角色，不受沟通授权限制。
+ *
+ * 幂等：同一 (distributor, patient) 只有一条会话。
+ */
+async function startDistributorThread(event, payload) {
+  const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
+  if (!actor || actor.type !== 'staff') {
+    const err = new Error('未登录或登录已过期')
+    err.statusCode = 401
+    throw err
+  }
+  if (actor.role !== ROLES.DISTRIBUTOR && actor.role !== ROLES.ADMIN) {
+    const err = new Error('仅经销商账号可发起沟通会话')
+    err.statusCode = 403
+    throw err
+  }
+
+  const patientId = String((payload && payload.patientId) || '').trim()
+  if (!patientId) return fail('缺少患者标识')
+
+  // 沟通权限（需求 11）：经销商默认不可与患者沟通，须患者批准
+  if (actor.role === ROLES.DISTRIBUTOR) {
+    const ranges = await accessGrants.getEffectiveRanges(actor.sid, patientId)
+    if (!ranges.includes(accessGrants.RANGES.COMMUNICATION)) {
+      return fail('需患者批准「派专人沟通」后才能发起会话')
+    }
+  }
+
+  const profileRes = await db.collection('patient_profile')
+    .doc(patientId)
+    .get()
+    .catch(() => null)
+  const profile = (profileRes && profileRes.data) || {}
+  if (!profile.openid && !profile._id) return fail('患者不存在')
+
+  const result = await tp.createOrReuseThread({
+    threadType: tp.THREAD_TYPES.DISTRIBUTOR,
+    serviceId: actor.sid,
+    serviceName: actor.name || '',
+    terminalId: null,
+    orgId: actor.orgId || null,
+    patientId,
+    patientOpenid: profile.openid || '',
+    patientName: profile.nickname || '',
+  })
+
+  return {
+    threadId: result.threadId,
+    created: result.created,
+    patientId,
+    userCode: profile.user_code || '',
+    nickname: profile.nickname || '',
+  }
+}
+
+/**
+ * 医生主动发起与患者的会话（startDoctorThread）
+ *
+ * 为什么需要：患者端「发起咨询」必须先有医患绑定关系（doctor_patient_binding），
+ * 绑定只能由 DED 输入患者绑定码建立。拿到绑定码后如果 DED 只能等患者先发消息，
+ * 「患者付了积分却不知道医生有没有看」—— 主动发起的第一条消息（护理建议 / 复查提醒）
+ * 能把这条链路闭合，也符合「患者对医生对话要便捷」的需求。
+ *
+ * 幂等：同一 (doctor, patient) 只有一条会话，复用已有会话不新建。
+ */
+async function startDoctorThread(event, payload) {
+  const actor = await requireDoctor(event)
+  const patientId = String((payload && payload.patientId) || '').trim()
+  if (!patientId) return fail('缺少患者标识')
+
+  // 患者必须已与该 DED 建立绑定关系 —— 不能凭 patientId 就能给任意患者建会话
+  const bindingRes = await db.collection('doctor_patient_binding')
+    .where({ doctor_id: actor.sid, patient_id: patientId, status: 'active' })
+    .limit(1)
+    .get()
+  if (!bindingRes.data || bindingRes.data.length === 0) {
+    return fail('尚未与该患者建立关系，请先用绑定码绑定')
+  }
+
+  const profileRes = await db.collection('patient_profile')
+    .doc(patientId)
+    .get()
+    .catch(() => null)
+  const profile = (profileRes && profileRes.data) || {}
+  if (!profile.openid && !profile._id) return fail('患者不存在')
+
+  const result = await tp.createOrReuseThread({
+    threadType: tp.THREAD_TYPES.DOCTOR,
+    serviceId: actor.sid,
+    serviceName: actor.name || '医生',
+    terminalId: null,
+    orgId: actor.orgId || null,
+    patientId,
+    patientOpenid: profile.openid || '',
+    patientName: profile.nickname || '',
+  })
+
+  return {
+    threadId: result.threadId,
+    created: result.created,
+    patientId,
+    userCode: profile.user_code || '',
+    nickname: profile.nickname || '',
   }
 }
 
@@ -809,11 +1669,7 @@ async function requestSettlement(event, payload) {
   const threadRes = await db.collection('message_thread').doc(threadId).get().catch(() => null)
   const thread = threadRes && threadRes.data
   if (!thread) return fail('会话不存在')
-  if (thread.doctor_id !== actor.sid) {
-    const err = new Error('无权操作该会话')
-    err.statusCode = 403
-    throw err
-  }
+  assertThreadParticipant(actor, thread)
   if (thread.resolved === true) {
     return fail('该咨询已结算')
   }
@@ -845,18 +1701,14 @@ async function requestSettlement(event, payload) {
  * 查询会话结算状态（患者与医生通用）
  */
 async function getSettlementStatus(event, payload) {
-  const actor = await requireDoctor(event)
+  const actor = await requireParticipant(event)
   const threadId = String(payload.threadId || '')
   if (!threadId) return fail('缺少会话标识')
 
   const threadRes = await db.collection('message_thread').doc(threadId).get().catch(() => null)
   const thread = threadRes && threadRes.data
   if (!thread) return fail('会话不存在')
-  if (thread.doctor_id !== actor.sid) {
-    const err = new Error('无权访问该会话')
-    err.statusCode = 403
-    throw err
-  }
+  assertThreadParticipant(actor, thread)
 
   return {
     threadId,
@@ -894,6 +1746,7 @@ async function bindPatient(event, payload) {
   if (existRes.data && existRes.data.length > 0) {
     return {
       bindingId: existRes.data[0]._id,
+      patientId: profile._id,
       userCode,
       created: false,
       message: '该患者已在你的名下',
@@ -917,6 +1770,7 @@ async function bindPatient(event, payload) {
 
   return {
     bindingId: addRes._id,
+    patientId: profile._id,
     userCode,
     created: true,
     message: '绑定成功',
@@ -1276,7 +2130,79 @@ async function updateStaffScope(event, payload) {
 }
 
 /**
- * 机构列表
+ * 机构 CRM 字段（选填，字段名与 web 端表单 / src/utils/types.ts Organization 一致）
+ *
+ * 必填仅 name / type，其余字段「必填有限、信息必须全」，行内编辑可随时补录。
+ */
+const ORG_FIELD_SPECS = [
+  { key: 'legal_name', max: 50 },
+  { key: 'credit_code', max: 32 },
+  { key: 'contact_name', max: 20 },
+  { key: 'province', max: 20 },
+  { key: 'city', max: 20 },
+  { key: 'address', max: 100 },
+  { key: 'license_no', max: 50 },
+  { key: 'business_scope', max: 200 },
+  { key: 'customer_level', max: 10 },
+  { key: 'source', max: 20 },
+  { key: 'notes', max: 200 },
+]
+
+/**
+ * 机构 CRM 字段归一：text 字段 trim + 截断；contactPhone 兼容 contact_phone 写法。
+ *
+ * 返回值只含 payload 里出现过的字段 —— updateOrg 靠此区分「不修改 / 清空」。
+ */
+function pickOrgFields(payload) {
+  const out = {}
+  for (const spec of ORG_FIELD_SPECS) {
+    if (payload && payload[spec.key] !== undefined) {
+      out[spec.key] = String(payload[spec.key] || '').trim().slice(0, spec.max)
+    }
+  }
+  if (payload && (payload.contactPhone !== undefined || payload.contact_phone !== undefined)) {
+    const raw = payload.contactPhone !== undefined ? payload.contactPhone : payload.contact_phone
+    out.contact_phone = String(raw || '').trim().slice(0, 20)
+  }
+  return out
+}
+
+/** 统一社会信用代码唯一性（空串不校验；excludeId 行内编辑时排除自己） */
+async function isCreditCodeTaken(creditCode, excludeId) {
+  if (!creditCode) return false
+  const res = await db.collection('organization')
+    .where({ credit_code: creditCode })
+    .limit(5)
+    .get()
+    .catch(() => ({ data: [] }))
+  return (res.data || []).some((o) => o._id !== excludeId)
+}
+
+/** 机构行 → 返回结构（字段名与 web 端表单一致） */
+function formatOrgRow(o) {
+  return {
+    id: o._id,
+    name: o.name || '',
+    type: o.type || '',
+    status: o.status || 'active',
+    contactPhone: o.contact_phone || '',
+    legal_name: o.legal_name || '',
+    credit_code: o.credit_code || '',
+    contact_name: o.contact_name || '',
+    province: o.province || '',
+    city: o.city || '',
+    address: o.address || '',
+    license_no: o.license_no || '',
+    business_scope: o.business_scope || '',
+    customer_level: o.customer_level || '',
+    source: o.source || '',
+    notes: o.notes || '',
+    createdAt: o.created_at || null,
+  }
+}
+
+/**
+ * 机构列表（含 CRM 全字段）
  */
 async function listOrgs(event) {
   await requireAdminActor(event)
@@ -1288,29 +2214,25 @@ async function listOrgs(event) {
     .catch(() => ({ data: [] }))
 
   return {
-    orgs: (res.data || []).map((o) => ({
-      id: o._id,
-      name: o.name || '',
-      type: o.type || '',
-      status: o.status || 'active',
-      contactPhone: o.contact_phone || '',
-      createdAt: o.created_at || null,
-    })),
+    orgs: (res.data || []).map(formatOrgRow),
   }
 }
 
 /**
  * 新建机构
+ *
+ * 必填仅 name / type；其余 CRM 字段全部选填（credit_code 非空时校验唯一）。
  */
 async function createOrg(event, payload) {
   await requireAdminActor(event)
 
-  const name = String((payload && payload.name) || '').trim()
+  const name = String((payload && payload.name) || '').trim().slice(0, 50)
   const type = String((payload && payload.type) || '')
-  const contactPhone = String((payload && payload.contactPhone) || '').trim()
 
   if (!name) return fail('请填写机构名称')
   if (!ORG_TYPES.has(type)) return fail('机构类型无效')
+
+  const fields = pickOrgFields(payload)
 
   const existRes = await db.collection('organization')
     .where({ name })
@@ -1319,19 +2241,72 @@ async function createOrg(event, payload) {
     .catch(() => ({ data: [] }))
   if (existRes.data && existRes.data.length > 0) return fail('同名机构已存在')
 
-  const now = Date.now()
-  const addRes = await db.collection('organization').add({
-    data: {
-      name,
-      type,
-      contact_phone: contactPhone,
-      status: 'active',
-      created_at: now,
-      updated_at: now,
-    },
-  })
+  if (await isCreditCodeTaken(fields.credit_code || '', null)) {
+    return fail('该统一社会信用代码已登记')
+  }
 
-  return { id: addRes._id, name, type, status: 'active', contactPhone, createdAt: now }
+  const now = Date.now()
+  const doc = {
+    name,
+    type,
+    status: 'active',
+    contact_phone: '',
+    ...Object.fromEntries(ORG_FIELD_SPECS.map((s) => [s.key, ''])),
+    ...fields,
+    created_at: now,
+    updated_at: now,
+  }
+  const addRes = await db.collection('organization').add({ data: doc })
+
+  return formatOrgRow({ ...doc, _id: addRes._id })
+}
+
+/**
+ * 编辑机构（admin）—— CRM 字段行内编辑
+ *
+ * payload: { id, name?, type?, contactPhone?, legal_name?, credit_code?, ... }
+ * 字段约定：undefined = 不修改；空字符串 = 清空。
+ */
+async function updateOrg(event, payload) {
+  await requireAdminActor(event)
+
+  const id = String((payload && payload.id) || '').trim()
+  if (!id) return fail('缺少机构标识')
+
+  const docRes = await db.collection('organization').doc(id).get().catch(() => null)
+  const doc = docRes && docRes.data
+  if (!doc) return fail('机构不存在')
+
+  const data = {}
+
+  if (payload && payload.name !== undefined) {
+    const name = String(payload.name || '').trim().slice(0, 50)
+    if (!name) return fail('请填写机构名称')
+    const existRes = await db.collection('organization')
+      .where({ name })
+      .limit(2)
+      .get()
+      .catch(() => ({ data: [] }))
+    if ((existRes.data || []).some((o) => o._id !== id)) return fail('同名机构已存在')
+    data.name = name
+  }
+  if (payload && payload.type !== undefined) {
+    const type = String(payload.type || '')
+    if (!ORG_TYPES.has(type)) return fail('机构类型无效')
+    data.type = type
+  }
+
+  Object.assign(data, pickOrgFields(payload))
+
+  if (Object.prototype.hasOwnProperty.call(data, 'credit_code') &&
+      (await isCreditCodeTaken(data.credit_code, id))) {
+    return fail('该统一社会信用代码已登记')
+  }
+
+  data.updated_at = Date.now()
+  await db.collection('organization').doc(id).update({ data })
+
+  return formatOrgRow({ ...doc, ...data, _id: id })
 }
 
 /* ------------------------------------------------------------------ */
@@ -1339,8 +2314,11 @@ async function createOrg(event, payload) {
 /* ------------------------------------------------------------------ */
 
 /**
- * 产品入参归一：兼容 duration_days / durationDays、org_id / orgId 两种写法
+ * 产品入参归一：兼容 duration_days / durationDays、registration_no / registrationNo 两种写法
  * （字段口径以 src/utils/types.ts Product 为准，HTTP 层两种写法都收）。
+ *
+ * 注意：产品不再从属于机构 —— 机构与产品不是从属关系，任何机构都能用系统里的产品，
+ * 因此这里不再收 org_id。
  */
 function normalizeProductPayload(payload) {
   const p = payload || {}
@@ -1352,7 +2330,8 @@ function normalizeProductPayload(payload) {
     spec: p.spec,
     durationDays: p.duration_days !== undefined ? p.duration_days : p.durationDays,
     price: p.price,
-    orgId: p.org_id !== undefined ? p.org_id : p.orgId,
+    registrationNo:
+      p.registration_no !== undefined ? p.registration_no : p.registrationNo,
     status: p.status,
   }
 }
@@ -1364,7 +2343,12 @@ function toNonNegativeNumber(value) {
   return Number.isFinite(n) && n >= 0 ? n : NaN
 }
 
-/** 产品行 → 返回结构（字段名与 Product 接口一致，另附机构名） */
+/**
+ * 产品行 → 返回结构（字段名与 Product 接口一致）
+ *
+ * legacy_org_name：存量数据里已迁移到 legacy_org_id 的原机构名（兼容旧数据展示），
+ * 不再作为可筛选 / 可录入字段。
+ */
 function formatProductRow(p, orgMap) {
   return {
     id: p._id,
@@ -1374,8 +2358,9 @@ function formatProductRow(p, orgMap) {
     spec: p.spec || '',
     duration_days: p.duration_days === undefined ? null : p.duration_days,
     price: p.price === undefined ? null : p.price,
-    org_id: p.org_id || null,
-    org_name: p.org_id ? orgMap.get(p.org_id) || '' : '',
+    registration_no: p.registration_no || '',
+    // 存量兼容字段：产品不再归属机构，仅回显历史机构名
+    legacy_org_name: p.legacy_org_id ? (orgMap.get(p.legacy_org_id) || '') : '',
     status: p.status || 'active',
     // 存量数据可能没有该字段，返回 null 由前端降级显示
     created_at: p.created_at === undefined ? null : p.created_at,
@@ -1385,21 +2370,20 @@ function formatProductRow(p, orgMap) {
 /**
  * 产品列表（admin）
  *
- * payload.status / org_id / category 均为可选精确匹配（org_id 兼容 orgId）。
- * 返回完整 Product 字段 + 机构名（organization 批量解析）。
+ * payload.status / category 均为可选精确匹配。
+ * 不再支持 org_id 筛选（产品与机构无从属关系）。
+ * 返回完整 Product 字段。
  */
 async function listProducts(event, payload) {
   await requireAdminActor(event)
 
   const status = String((payload && payload.status) || '').trim()
-  const orgId = String((payload && (payload.org_id || payload.orgId)) || '').trim()
   const category = String((payload && payload.category) || '').trim()
 
   if (status && status !== 'active' && status !== 'disabled') return fail('状态取值无效')
 
   const where = {}
   if (status) where.status = status
-  if (orgId) where.org_id = orgId
   if (category) where.category = category
 
   const [listRes, countRes] = await Promise.all([
@@ -1426,12 +2410,12 @@ async function listProducts(event, payload) {
     return tb - ta
   })
 
-  // 机构名称批量解析（org_id → organization.name）
-  const orgIds = [...new Set(rows.map((r) => r.org_id).filter(Boolean))]
+  // 历史机构名批量解析（legacy_org_id → organization.name），仅兼容旧数据回显
+  const legacyOrgIds = [...new Set(rows.map((r) => r.legacy_org_id).filter(Boolean))]
   const orgMap = new Map()
-  if (orgIds.length > 0) {
+  if (legacyOrgIds.length > 0) {
     const orgRes = await db.collection('organization')
-      .where({ _id: _.in(orgIds) })
+      .where({ _id: _.in(legacyOrgIds) })
       .limit(100)
       .get()
       .catch(() => ({ data: [] }))
@@ -1447,8 +2431,9 @@ async function listProducts(event, payload) {
 /**
  * 新建产品（admin）
  *
- * payload: { name, brand, category, spec, duration_days, price, org_id }
- * 必填：name / duration_days / price；duration_days、price 必须非负；org_id 可选。
+ * payload: { name, brand, category, spec, duration_days, price, registration_no }
+ * 必填：name / duration_days / price；duration_days、price 必须非负；
+ * registration_no（注册证号）可选。
  */
 async function createProduct(event, payload) {
   await requireAdminActor(event)
@@ -1458,6 +2443,7 @@ async function createProduct(event, payload) {
   const brand = String(p.brand || '').trim().slice(0, 50)
   const category = String(p.category || '').trim().slice(0, 30)
   const spec = String(p.spec || '').trim().slice(0, 100)
+  const registrationNo = String(p.registrationNo || '').trim().slice(0, 50)
 
   if (!name) return fail('请填写产品名称')
 
@@ -1469,14 +2455,6 @@ async function createProduct(event, payload) {
   if (price === null) return fail('请填写产品价格')
   if (Number.isNaN(price)) return fail('产品价格必须是非负数字')
 
-  const orgId = String(p.orgId || '').trim()
-  let orgName = ''
-  if (orgId) {
-    const orgRes = await db.collection('organization').doc(orgId).get().catch(() => null)
-    if (!(orgRes && orgRes.data)) return fail('所属机构不存在')
-    orgName = orgRes.data.name || ''
-  }
-
   const now = Date.now()
   const addRes = await db.collection('product').add({
     data: {
@@ -1486,7 +2464,7 @@ async function createProduct(event, payload) {
       spec,
       duration_days: durationDays,
       price,
-      org_id: orgId || null,
+      registration_no: registrationNo,
       status: 'active',
       // 录入时间：用于列表按录入顺序稳定排序
       created_at: now,
@@ -1501,8 +2479,7 @@ async function createProduct(event, payload) {
     spec,
     duration_days: durationDays,
     price,
-    org_id: orgId || null,
-    org_name: orgName,
+    registration_no: registrationNo,
     status: 'active',
     created_at: now,
   }
@@ -1511,8 +2488,8 @@ async function createProduct(event, payload) {
 /**
  * 编辑产品（admin）
  *
- * payload: { id, name, brand, category, spec, duration_days, price, org_id }
- * 字段约定：undefined = 不修改；空字符串 = 清空（org_id 置 null）。
+ * payload: { id, name, brand, category, spec, duration_days, price, registration_no }
+ * 字段约定：undefined = 不修改；空字符串 = 清空（registration_no 置空串）。
  */
 async function updateProduct(event, payload) {
   await requireAdminActor(event)
@@ -1535,6 +2512,9 @@ async function updateProduct(event, payload) {
   if (p.brand !== undefined) data.brand = String(p.brand || '').trim().slice(0, 50)
   if (p.category !== undefined) data.category = String(p.category || '').trim().slice(0, 30)
   if (p.spec !== undefined) data.spec = String(p.spec || '').trim().slice(0, 100)
+  if (p.registrationNo !== undefined) {
+    data.registration_no = String(p.registrationNo || '').trim().slice(0, 50)
+  }
 
   if (p.durationDays !== undefined) {
     const n = toNonNegativeNumber(p.durationDays)
@@ -1545,15 +2525,6 @@ async function updateProduct(event, payload) {
     const n = toNonNegativeNumber(p.price)
     if (n === null || Number.isNaN(n)) return fail('产品价格必须是非负数字')
     data.price = n
-  }
-
-  if (p.orgId !== undefined) {
-    const orgId = String(p.orgId || '').trim()
-    if (orgId) {
-      const orgRes = await db.collection('organization').doc(orgId).get().catch(() => null)
-      if (!(orgRes && orgRes.data)) return fail('所属机构不存在')
-    }
-    data.org_id = orgId || null
   }
 
   await db.collection('product').doc(id).update({ data })
@@ -1570,7 +2541,8 @@ async function updateProduct(event, payload) {
     price:
       data.price !== undefined ? data.price
         : doc.price === undefined ? null : doc.price,
-    org_id: data.org_id !== undefined ? data.org_id : doc.org_id || null,
+    registration_no:
+      data.registration_no !== undefined ? data.registration_no : doc.registration_no || '',
     status: doc.status || 'active',
     created_at: doc.created_at === undefined ? null : doc.created_at,
   }
@@ -1591,6 +2563,279 @@ async function updateProductStatus(event, payload) {
   if (!(docRes && docRes.data)) return fail('产品不存在')
 
   await db.collection('product').doc(id).update({ data: { status } })
+
+  return { id, status }
+}
+
+/* ------------------------------------------------------------------ */
+/* Admin：反馈与需求墙（闭环患者侧的「黑洞」写入）                        */
+/* ------------------------------------------------------------------ */
+
+/** 反馈类型（与 patient 云函数 submitFeedback 一致） */
+const FEEDBACK_TYPES = new Set(['suggestion', 'issue', 'praise'])
+
+/** 反馈处理状态 */
+const FEEDBACK_STATUSES = new Set(['pending', 'processing', 'resolved', 'closed'])
+
+/** 需求墙状态（与患者端 STATUS_MAP 一致） */
+const FEATURE_STATUSES = new Set(['candidate', 'developing', 'launched'])
+
+/**
+ * 反馈列表（admin）
+ *
+ * 背景：`feedback` 集合此前**只有患者端写入，没有任何读取入口** ——
+ * 患者提了意见，运营在后台根本看不到，是典型的数据黑洞。
+ *
+ * payload.status：pending（默认）| processing | resolved | closed | all
+ * payload.type  ：suggestion | issue | praise | all（缺省 all）
+ */
+async function listFeedbacks(event, payload) {
+  await requireAdminActor(event)
+
+  const status = String((payload && payload.status) || 'pending')
+  const type = String((payload && payload.type) || 'all')
+
+  const where = {}
+  if (FEEDBACK_STATUSES.has(status)) where.status = status
+  else if (status !== 'all') return fail('反馈状态取值无效')
+  if (FEEDBACK_TYPES.has(type)) where.type = type
+  else if (type !== 'all') return fail('反馈类型取值无效')
+
+  const res = await db.collection('feedback')
+    .where(where)
+    .orderBy('created_at', 'desc')
+    .limit(200)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  const rows = res.data || []
+
+  // 患者昵称批量解析（反馈是匿名的，但运营要知道是谁提的才能跟进）
+  const openids = [...new Set(rows.map((r) => r._openid).filter(Boolean))]
+  const profileMap = new Map()
+  if (openids.length > 0) {
+    const profileRes = await db.collection('patient_profile')
+      .where({ openid: _.in(openids) })
+      .limit(200)
+      .get()
+      .catch(() => ({ data: [] }))
+    ;(profileRes.data || []).forEach((p) => profileMap.set(p.openid, p))
+  }
+
+  return {
+    feedbacks: rows.map((r) => {
+      const profile = profileMap.get(r._openid) || {}
+      return {
+        id: r._id,
+        type: r.type || 'suggestion',
+        content: r.content || '',
+        contact: r.contact || '',
+        status: r.status || 'pending',
+        created_at: r.created_at || null,
+        handled_at: r.handled_at === undefined ? null : r.handled_at,
+        handled_by: r.handled_by || null,
+        reply: r.reply || '',
+        patientId: profile._id || '',
+        patientName: profile.nickname || profile.user_code || '患者',
+      }
+    }),
+    total: rows.length,
+  }
+}
+
+/**
+ * 处理反馈（admin）
+ *
+ * payload: { id, status, reply? }
+ * status 流转：pending → processing → resolved → closed。
+ * reply 是给患者的回复文本（会随反馈一起返回给运营看，不下发给患者端）。
+ */
+async function updateFeedbackStatus(event, payload) {
+  const admin = await requireAdminActor(event)
+
+  const id = String((payload && payload.id) || '').trim()
+  if (!id) return fail('缺少反馈标识')
+
+  const status = String((payload && payload.status) || '')
+  if (!FEEDBACK_STATUSES.has(status)) return fail('反馈状态取值无效')
+
+  const docRes = await db.collection('feedback').doc(id).get().catch(() => null)
+  if (!(docRes && docRes.data)) return fail('反馈不存在')
+
+  const data = { status, updated_at: Date.now() }
+  if (status === 'resolved' || status === 'closed') {
+    data.handled_at = Date.now()
+    data.handled_by = admin.sid
+  }
+  if (payload && payload.reply !== undefined) {
+    data.reply = String(payload.reply || '').trim().slice(0, 300)
+  }
+
+  await db.collection('feedback').doc(id).update({ data })
+
+  return { id, status }
+}
+
+/**
+ * 需求墙列表（admin）
+ *
+ * 患者端能看能投，但运营侧没有管理入口 ——
+ * 需求状态（候选 / 开发中 / 已上线）只能靠手改数据库。
+ *
+ * ⚠️ `voted_users` 含所有投票者 openid，不下发到客户端。
+ */
+async function listFeatures(event) {
+  await requireAdminActor(event)
+
+  const res = await db.collection('feature_request')
+    .orderBy('vote_count', 'desc')
+    .limit(200)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  return {
+    features: (res.data || []).map((f) => ({
+      id: f._id,
+      feature_id: f.feature_id || '',
+      title: f.title || '',
+      desc: f.desc || '',
+      status: f.status || 'candidate',
+      vote_count: f.vote_count || 0,
+      created_at: f.created_at === undefined ? null : f.created_at,
+      updated_at: f.updated_at === undefined ? null : f.updated_at,
+    })),
+  }
+}
+
+/**
+ * 更新需求状态（admin）
+ *
+ * payload: { id, status }
+ */
+async function updateFeatureStatus(event, payload) {
+  await requireAdminActor(event)
+
+  const id = String((payload && payload.id) || '').trim()
+  if (!id) return fail('缺少需求标识')
+
+  const status = String((payload && payload.status) || '')
+  if (!FEATURE_STATUSES.has(status)) return fail('需求状态取值无效')
+
+  const docRes = await db.collection('feature_request').doc(id).get().catch(() => null)
+  if (!(docRes && docRes.data)) return fail('需求不存在')
+
+  await db.collection('feature_request').doc(id).update({
+    data: { status, updated_at: Date.now() },
+  })
+
+  return { id, status }
+}
+
+/**
+ * 新建需求（admin）
+ *
+ * payload: { title, desc }
+ * 需求由运营创建，患者在需求墙看到并投票。
+ */
+async function createFeature(event, payload) {
+  await requireAdminActor(event)
+
+  const title = String((payload && payload.title) || '').trim().slice(0, 50)
+  if (!title) return fail('请填写需求标题')
+
+  const desc = String((payload && payload.desc) || '').trim().slice(0, 300)
+
+  const now = Date.now()
+  const addRes = await db.collection('feature_request').add({
+    data: {
+      feature_id: `f_${now.toString(36)}`,
+      title,
+      desc,
+      status: 'candidate',
+      vote_count: 0,
+      voted_users: [],
+      created_at: now,
+      updated_at: now,
+    },
+  })
+
+  return { id: addRes._id, title, desc, status: 'candidate', vote_count: 0 }
+}
+
+/**
+ * 编辑终端（admin）
+ *
+ * payload: { id, name?, province?, city?, orgId? }
+ * 字段约定：undefined = 不修改；空字符串 = 清空。
+ * 停用终端用 updateTerminalStatus（单独一个接口，见下）。
+ */
+async function updateTerminal(event, payload) {
+  await requireAdminActor(event)
+
+  const id = String((payload && payload.id) || '').trim()
+  if (!id) return fail('缺少终端标识')
+
+  const docRes = await db.collection('terminal').doc(id).get().catch(() => null)
+  const doc = docRes && docRes.data
+  if (!doc) return fail('终端不存在')
+
+  const data = {}
+
+  if (payload && payload.name !== undefined) {
+    const name = String(payload.name || '').trim().slice(0, 50)
+    if (!name) return fail('请填写终端名称')
+    // 同连锁下同名去重（排除自己）
+    const dupRes = await db.collection('terminal')
+      .where({ org_id: doc.org_id, name })
+      .limit(2)
+      .get()
+      .catch(() => ({ data: [] }))
+    const dup = (dupRes.data || []).find((t) => t._id !== id)
+    if (dup) return fail('该连锁下已存在同名终端')
+    data.name = name
+  }
+  if (payload && payload.province !== undefined) {
+    data.province = String(payload.province || '').trim().slice(0, 20)
+  }
+  if (payload && payload.city !== undefined) {
+    data.city = String(payload.city || '').trim().slice(0, 20)
+  }
+  if (payload && payload.orgId !== undefined) {
+    const orgId = String(payload.orgId || '').trim()
+    if (!orgId) return fail('缺少所属连锁机构标识')
+    const orgRes = await db.collection('organization').doc(orgId).get().catch(() => null)
+    if (!(orgRes && orgRes.data)) return fail('所属机构不存在')
+    data.org_id = orgId
+  }
+
+  data.updated_at = Date.now()
+  await db.collection('terminal').doc(id).update({ data })
+
+  return { id, ...data }
+}
+
+/**
+ * 启用 / 停用终端（admin）
+ *
+ * 停用后终端账号仍能登录，但拿不到本店患者数据
+ * （getTerminalPatients 靠 terminal.status 过滤）——
+ * 实际效果是「网点暂停营业但账号不回收」。
+ */
+async function updateTerminalStatus(event, payload) {
+  await requireAdminActor(event)
+
+  const id = String((payload && payload.id) || '').trim()
+  if (!id) return fail('缺少终端标识')
+
+  const status = String((payload && payload.status) || '')
+  if (status !== 'active' && status !== 'disabled') return fail('状态取值无效')
+
+  const docRes = await db.collection('terminal').doc(id).get().catch(() => null)
+  if (!(docRes && docRes.data)) return fail('终端不存在')
+
+  await db.collection('terminal').doc(id).update({
+    data: { status, updated_at: Date.now() },
+  })
 
   return { id, status }
 }
@@ -1619,31 +2864,55 @@ function toCount(res) {
  * null 排在所有字符串之前，直接 _.lt(todayStr) 会把无复购计划（null）
  * 的记录误判成逾期。
  *
- * extraWhere：可选收窄条件（如单店按 patient_id 归属收窄到本终端名下患者）。
+ * 范围口径（需求 4）：patient_product_usage.org_id 是患者档案归属机构
+ * （patient_profile.org_id），不是终端所属连锁 —— 终端 / 连锁一律按
+ * patient_terminal 归属患者（patient_id）收窄，不依赖 org_id。
  */
-async function getRepurchaseStats(orgId, extraWhere = {}) {
+async function getRepurchaseCounts(base) {
   const todayStr = today()
   const dueStr = daysAgo(-7) // daysAgo(-7) 即 7 天后
-  const base = { org_id: orgId, ...extraWhere }
-  const dueWhere = { ...base, next_purchase_date: _.gte(todayStr).and(_.lte(dueStr)) }
 
-  const [dueCountRes, overdueCountRes, dueListRes] = await Promise.all([
-    db.collection('patient_product_usage').where(dueWhere).count().catch(() => null),
+  const [dueCountRes, overdueCountRes] = await Promise.all([
+    db.collection('patient_product_usage')
+      .where({ ...base, next_purchase_date: _.gte(todayStr).and(_.lte(dueStr)) })
+      .count()
+      .catch(() => null),
     db.collection('patient_product_usage')
       .where({ ...base, next_purchase_date: _.gte('1970-01-01').and(_.lt(todayStr)) })
       .count()
       .catch(() => null),
-    db.collection('patient_product_usage')
-      .where(dueWhere)
-      .orderBy('next_purchase_date', 'asc')
-      .limit(10)
-      .get()
-      .catch(() => ({ data: [] })),
   ])
 
   return {
     repurchaseDue7d: toCount(dueCountRes),
     repurchaseOverdue: toCount(overdueCountRes),
+  }
+}
+
+/**
+ * 复购临期指标 + 临期平铺明细（经销商视角）
+ *
+ * @param {string} orgId 机构维度范围（patientScoped 为 true 时不参与过滤）
+ * @param {object} extraWhere 可选收窄条件（如 { patient_id: _.in(ids) }）
+ * @param {object} [options]
+ * @param {boolean} [options.patientScoped] true 时按 extraWhere（patient_id 归属）
+ *   收窄、不带 org_id（终端 / 连锁口径，见 getRepurchaseCounts 的范围口径说明）
+ */
+async function getRepurchaseStats(orgId, extraWhere = {}, options = {}) {
+  const todayStr = today()
+  const dueStr = daysAgo(-7)
+  const base = options.patientScoped ? { ...extraWhere } : { org_id: orgId, ...extraWhere }
+
+  const counts = await getRepurchaseCounts(base)
+  const dueListRes = await db.collection('patient_product_usage')
+    .where({ ...base, next_purchase_date: _.gte(todayStr).and(_.lte(dueStr)) })
+    .orderBy('next_purchase_date', 'asc')
+    .limit(10)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  return {
+    ...counts,
     dueRepurchases: (dueListRes.data || []).map((u) => ({
       productName: u.product_name || '',
       nextPurchaseDate: u.next_purchase_date || '',
@@ -1654,6 +2923,137 @@ async function getRepurchaseStats(orgId, extraWhere = {}) {
 }
 
 /**
+ * 患者维度的产品使用 / 复购明细（需求 4 核心）
+ *
+ * 按患者分组返回名下患者的 patient_product_usage 明细 —— 终端关心的是
+ * 「某一个患者是否使用得当」，不是把全店患者混在一起看。
+ *
+ * 产品字段以 product 表（产品 master）为权威来源：
+ * name / brand / spec / registration_no / duration_days / price，
+ * product 表取不到时回落 patient_product_usage 的冗余快照（product_name / brand）。
+ *
+ * 每条明细带 repurchaseStatus（与 getRepurchaseCounts 同口径）：
+ *   overdue 已逾期 · due 临期（未来 7 天）· normal 正常 · none 无复购计划
+ *
+ * 取数上限 200 条使用记录（按创建时间倒序），超出部分不进明细。
+ *
+ * @param {string[]} patientIds 范围内患者 ID（patient_terminal 归属）
+ * @returns {Promise<Array>} 按患者分组的数组，组内按 逾期 → 临期 → 正常 → 无计划 排序
+ */
+async function getPatientRepurchaseGroups(patientIds) {
+  if (!patientIds || patientIds.length === 0) return []
+
+  const usageRes = await db.collection('patient_product_usage')
+    .where({ patient_id: _.in(patientIds) })
+    .orderBy('created_at', 'desc')
+    .limit(200)
+    .get()
+    .catch(() => ({ data: [] }))
+  const usages = usageRes.data || []
+  if (usages.length === 0) return []
+
+  // 产品 master 关联（product 表为权威；usage 快照只做兜底）
+  const productIds = [...new Set(usages.map((u) => u.product_id).filter(Boolean))]
+  const productMap = new Map()
+  if (productIds.length > 0) {
+    const prodRes = await db.collection('product')
+      .where({ _id: _.in(productIds) })
+      .limit(500)
+      .get()
+      .catch(() => ({ data: [] }))
+    ;(prodRes.data || []).forEach((p) => productMap.set(p._id, p))
+  }
+
+  // 患者档案（昵称 / 绑定码）
+  const usagePatientIds = [...new Set(usages.map((u) => u.patient_id))]
+  const profileRes = await db.collection('patient_profile')
+    .where({ _id: _.in(usagePatientIds) })
+    .limit(500)
+    .get()
+    .catch(() => ({ data: [] }))
+  const profileMap = new Map((profileRes.data || []).map((p) => [p._id, p]))
+
+  const todayStr = today()
+  const dueStr = daysAgo(-7)
+  /** 复购状态：逾期 / 临期 / 正常 / 无复购计划（口径同 getRepurchaseCounts） */
+  const repurchaseStatusOf = (next) => {
+    if (!next) return 'none'
+    if (next < todayStr) return 'overdue'
+    if (next <= dueStr) return 'due'
+    return 'normal'
+  }
+  const SEVERITY = { overdue: 0, due: 1, normal: 2, none: 3 }
+
+  const groupMap = new Map()
+  usages.forEach((u) => {
+    const product = productMap.get(u.product_id) || {}
+    const profile = profileMap.get(u.patient_id) || {}
+    const repurchaseStatus = repurchaseStatusOf(u.next_purchase_date || '')
+
+    const item = {
+      patientId: u.patient_id,
+      userCode: profile.user_code || '',
+      nickname: profile.nickname || '',
+      usageId: u._id || '',
+      productId: u.product_id || '',
+      productName: product.name || u.product_name || '',
+      brand: product.brand || u.brand || '',
+      category: product.category || '',
+      spec: product.spec || '',
+      registrationNo: product.registration_no || '',
+      durationDays: typeof product.duration_days === 'number' ? product.duration_days : null,
+      price: typeof product.price === 'number' ? product.price : null,
+      startDate: u.start_date || '',
+      purchaseQty: typeof u.purchase_qty === 'number' ? u.purchase_qty : null,
+      lastPurchaseDate: u.last_purchase_date || '',
+      expectedCycleDays: typeof u.expected_cycle_days === 'number' ? u.expected_cycle_days : null,
+      nextPurchaseDate: u.next_purchase_date || '',
+      repurchaseCount: u.repurchase_count || 0,
+      status: u.status || 'active',
+      repurchaseStatus,
+    }
+
+    if (!groupMap.has(u.patient_id)) {
+      groupMap.set(u.patient_id, {
+        patientId: u.patient_id,
+        userCode: item.userCode,
+        nickname: item.nickname,
+        dueCount: 0,
+        overdueCount: 0,
+        items: [],
+      })
+    }
+    const group = groupMap.get(u.patient_id)
+    if (repurchaseStatus === 'overdue') group.overdueCount += 1
+    if (repurchaseStatus === 'due') group.dueCount += 1
+    group.items.push(item)
+  })
+
+  const groups = [...groupMap.values()]
+  // 组内：逾期 → 临期 → 正常 → 无计划，同级按预计复购日期升序（无计划排最后）
+  groups.forEach((g) => {
+    g.items.sort((a, b) => {
+      const bySeverity = SEVERITY[a.repurchaseStatus] - SEVERITY[b.repurchaseStatus]
+      if (bySeverity !== 0) return bySeverity
+      if (a.nextPurchaseDate && b.nextPurchaseDate) {
+        return a.nextPurchaseDate < b.nextPurchaseDate ? -1 : a.nextPurchaseDate > b.nextPurchaseDate ? 1 : 0
+      }
+      return a.nextPurchaseDate ? -1 : b.nextPurchaseDate ? 1 : 0
+    })
+  })
+  // 组间：先看最坏的一条状态，再按绑定码稳定排序
+  const groupSeverity = (g) =>
+    g.items.reduce((m, i) => Math.min(m, SEVERITY[i.repurchaseStatus]), 3)
+  groups.sort((a, b) => {
+    const bySeverity = groupSeverity(a) - groupSeverity(b)
+    if (bySeverity !== 0) return bySeverity
+    return a.userCode < b.userCode ? -1 : a.userCode > b.userCode ? 1 : 0
+  })
+
+  return groups
+}
+
+/**
  * 经销商统计（DEO）
  *
  * 数据范围：仅统计当前账号所属机构（actor.orgId）名下数据，跨机构一律不可见。
@@ -1661,6 +3061,8 @@ async function getRepurchaseStats(orgId, extraWhere = {}) {
  *   - 医生数：staff_account role=doctor + org_id（含停用账号，与 getAdminStats 口径一致）
  *   - 患者数 / 近 7 天新增：patient_profile org_id / org_id + created_at
  *   - 产品使用与复购：patient_product_usage org_id，临期口径见 getRepurchaseStats
+ *   - doctorDashboard：医生表现（需求 11），按经销商负责区域（同 getMatchingGraph 口径）
+ *     聚合，只出计数，不含任何患者健康数据
  */
 async function getDeoStats(event) {
   const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
@@ -1690,6 +3092,7 @@ async function getDeoStats(event) {
   ])
 
   const repurchase = await getRepurchaseStats(actor.orgId)
+  const doctorDashboard = await buildDoctorDashboard(actor.province || '', actor.city || '')
 
   return {
     orgId: actor.orgId,
@@ -1699,6 +3102,91 @@ async function getDeoStats(event) {
     newPatients7d: toCount(newPatientRes),
     usageCount: toCount(usageRes),
     ...repurchase,
+    doctorDashboard,
+  }
+}
+
+/**
+ * 医生表现（需求 11）：区域内每个医生的绑定与产品使用计数
+ *
+ * 口径（与 getMatchingGraph 同一患者宇宙，保证与下方匹配关系表对得上）：
+ *   - 医生入表：有区域内患者绑定（doctor_patient_binding active）的医生
+ *   - newBindings30d：近 30 天新增绑定患者数（binding created_at；历史数据无
+ *     created_at 的绑定不计入新增）
+ *   - patientCount：当前绑定患者数（区域内、去重）
+ *   - productUsageCount：该医生名下患者的 patient_product_usage 条数（按 patient_id 关联，
+ *     同一患者绑多医生时各计一次）
+ *   - dueRepurchaseCount：临期复购数（今天 ≤ next_purchase_date ≤ 未来 7 天，同 getRepurchaseCounts）
+ *
+ * 只出计数，不含任何患者症状 / 诊断 / 用药记录字段（scope.js「经销商永远不能访问
+ * 患者健康数据」铁律）。
+ *
+ * 绑定关系取数上限 1000 条（与 getMatchingGraph 边表同一批数据），超出部分不进计数。
+ *
+ * @returns {Promise<Array>} 按 newBindings30d 降序的行数组
+ */
+async function buildDoctorDashboard(province, city) {
+  const { bindings, doctors } = await loadRegionMatchingData(province, city)
+  if (bindings.length === 0) return []
+
+  const nameById = new Map(doctors.map((d) => [d._id, d.name || '']))
+
+  // 按医生聚合（同一患者绑多医生时逐医生各计一次）
+  const bindingsByDoctor = new Map()
+  bindings.forEach((b) => {
+    if (!bindingsByDoctor.has(b.doctor_id)) bindingsByDoctor.set(b.doctor_id, [])
+    bindingsByDoctor.get(b.doctor_id).push(b)
+  })
+
+  const start30 = Date.now() - 30 * 24 * 60 * 60 * 1000
+  const rows = []
+  const entries = [...bindingsByDoctor.entries()]
+  for (let i = 0; i < entries.length; i += 20) {
+    const chunk = entries.slice(i, i + 20)
+    const results = await Promise.all(
+      chunk.map(([doctorId, list]) => getDoctorDashboardRow(doctorId, nameById.get(doctorId) || '', list, start30))
+    )
+    rows.push(...results)
+  }
+
+  rows.sort((a, b) => b.newBindings30d - a.newBindings30d)
+  return rows
+}
+
+/**
+ * 单医生表现行（每医生 2 次轻量 count 查询，分批并发 20 个医生）
+ *
+ * 名下暂无产品使用记录时计数精确为 0（不是「取不到」）；
+ * count 查询失败降级为 null，前端显示「—」。
+ */
+async function getDoctorDashboardRow(doctorId, doctorName, bindings, start30) {
+  const patientIds = [...new Set(bindings.map((b) => b.patient_id))]
+  const newBindings30d = bindings.filter((b) => (b.created_at || 0) >= start30).length
+
+  let productUsageCount = 0
+  let dueRepurchaseCount = 0
+  if (patientIds.length > 0) {
+    const base = { patient_id: _.in(patientIds) }
+    const todayStr = today()
+    const dueStr = daysAgo(-7)
+    const [usageRes, dueRes] = await Promise.all([
+      db.collection('patient_product_usage').where(base).count().catch(() => null),
+      db.collection('patient_product_usage')
+        .where({ ...base, next_purchase_date: _.gte(todayStr).and(_.lte(dueStr)) })
+        .count()
+        .catch(() => null),
+    ])
+    productUsageCount = toCount(usageRes)
+    dueRepurchaseCount = toCount(dueRes)
+  }
+
+  return {
+    doctorId,
+    doctorName,
+    newBindings30d,
+    patientCount: patientIds.length,
+    productUsageCount,
+    dueRepurchaseCount,
   }
 }
 
@@ -1717,17 +3205,41 @@ async function listTerminalPatientIds(terminalId) {
 }
 
 /**
+ * 连锁名下患者 ID（旗下全部网点 patient_terminal 归属，去重）
+ *
+ * 取数上限 500：与 listTerminalPatientIds / getTerminalPatients 同口径。
+ */
+async function listChainPatientIds(orgId) {
+  const termRes = await db.collection('terminal')
+    .where({ org_id: orgId })
+    .limit(500)
+    .get()
+    .catch(() => ({ data: [] }))
+  const terminalIds = (termRes.data || []).map((t) => t._id)
+  if (terminalIds.length === 0) return []
+
+  const linkRes = await db.collection('patient_terminal')
+    .where({ terminal_id: _.in(terminalIds) })
+    .limit(500)
+    .get()
+    .catch(() => ({ data: [] }))
+  return [...new Set((linkRes.data || []).map((l) => l.patient_id))]
+}
+
+/**
  * 终端统计（terminal）
  *
  * 数据范围按层级分流（isChainHQ）：
- *   - 连锁总部（terminal_id 空 + org_id 有值）：聚合旗下全部网点 —— org_id 维度即全连锁口径
+ *   - 连锁总部（terminal_id 空 + org_id 有值）：聚合旗下全部网点名下患者
  *   - 单店：用药 / 复购只统计本终端名下患者（patient_terminal 归属），不看其他网点
  * 口径：
- *   - 产品数：product org_id（产品目录无 terminal_id，只能按机构维；product 集合暂无管理界面
- *     写入口，可能为空/未建表，查询失败降级为 null，前端显示「—」）
- *   - 用药记录数 / 近 7 天新增：patient_product_usage org_id / org_id + created_at
- *     （单店再按名下患者 patient_id 收窄）
- *   - 临期复购口径见 getRepurchaseStats
+ *   - 产品数：平台产品目录总数（产品不再归属机构，任何机构都能用系统里的产品；
+ *     查询失败降级为 null，前端显示「—」）
+ *   - 用药记录数 / 近 7 天新增 / 临期复购：一律按名下患者（patient_id）收窄，
+ *     不依赖 patient_product_usage.org_id（那是患者档案归属机构，不是终端连锁，
+ *     见 getRepurchaseCounts 的范围口径说明）
+ *   - dueRepurchases：患者维度分组明细（需求 4），产品字段取 product 表 master，
+ *     结构见 getPatientRepurchaseGroups；临期口径见 getRepurchaseCounts
  */
 async function getTerminalStats(event) {
   const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
@@ -1736,16 +3248,16 @@ async function getTerminalStats(event) {
 
   const start7 = Date.now() - 7 * 24 * 60 * 60 * 1000
   const chainHQ = isChainHQ(actor)
-  const patientIds = chainHQ ? [] : await listTerminalPatientIds(actor.terminalId)
-  const emptyScope = !chainHQ && patientIds.length === 0
-  const usageWhere = chainHQ
-    ? { org_id: actor.orgId }
-    : { org_id: actor.orgId, patient_id: _.in(patientIds) }
+  const patientIds = chainHQ
+    ? await listChainPatientIds(actor.orgId)
+    : await listTerminalPatientIds(actor.terminalId)
+  const emptyScope = patientIds.length === 0
+  const usageWhere = { patient_id: _.in(patientIds) }
 
   const [orgRes, productRes] = await Promise.all([
     db.collection('organization').doc(actor.orgId).get().catch(() => null),
     db.collection('product')
-      .where({ org_id: actor.orgId })
+      .where({ status: 'active' })
       .count()
       .catch(() => null),
   ])
@@ -1762,8 +3274,9 @@ async function getTerminalStats(event) {
       ])
 
   const repurchase = emptyScope
-    ? { repurchaseDue7d: 0, repurchaseOverdue: 0, dueRepurchases: [] }
-    : await getRepurchaseStats(actor.orgId, chainHQ ? {} : { patient_id: _.in(patientIds) })
+    ? { repurchaseDue7d: 0, repurchaseOverdue: 0 }
+    : await getRepurchaseCounts(usageWhere)
+  const dueRepurchases = emptyScope ? [] : await getPatientRepurchaseGroups(patientIds)
 
   return {
     orgId: actor.orgId,
@@ -1772,6 +3285,7 @@ async function getTerminalStats(event) {
     usageCount: toCount(usageRes),
     newUsage7d: toCount(newUsageRes),
     ...repurchase,
+    dueRepurchases,
   }
 }
 
@@ -1780,9 +3294,10 @@ async function getTerminalStats(event) {
  *
  * 层级口径：actor.terminal_id 为空、org_id 有值 = 连锁总部；单店账号调用直接报错。
  *   - 汇总：网点数（terminal org_id）· 患者数（旗下网点 patient_terminal 归属去重）
- *     · 用药记录 / 临期复购（patient_product_usage org_id，口径同 getTerminalStats / getRepurchaseStats）
- *   - 明细：每网点 患者数（patient_terminal）· 用药数 / 临期复购数（按名下患者归属）
- * 明细归属与汇总口径的差：患者挂多网点时明细逐网点各计一次；未挂任何网点的用药记录只进汇总不进明细。
+ *     · 用药记录 / 临期复购（按名下患者 patient_id 归属，口径同 getTerminalStats）
+ *   - 明细：每网点 患者数（patient_terminal，含扫码 / 手动绑定来源拆分）
+ *     · 用药数 / 临期复购数（按名下患者归属）
+ * 明细归属与汇总口径的差：患者挂多网点时明细逐网点各计一次；汇总按患者去重。
  */
 async function getChainOverview(event) {
   const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
@@ -1790,12 +3305,10 @@ async function getChainOverview(event) {
   if (!actor.orgId) return fail('当前账号未归属机构，无法查看连锁数据')
   if (!isChainHQ(actor)) return fail('仅连锁总部可查看连锁总览')
 
-  const [orgRes, terminalCountRes, usageCountRes] = await Promise.all([
+  const [orgRes, terminalCountRes] = await Promise.all([
     db.collection('organization').doc(actor.orgId).get().catch(() => null),
     db.collection('terminal').where({ org_id: actor.orgId }).count().catch(() => null),
-    db.collection('patient_product_usage').where({ org_id: actor.orgId }).count().catch(() => null),
   ])
-  const repurchase = await getRepurchaseStats(actor.orgId)
 
   const terminalRes = await db.collection('terminal')
     .where({ org_id: actor.orgId })
@@ -1803,14 +3316,24 @@ async function getChainOverview(event) {
     .limit(500)
     .get()
     .catch(() => ({ data: [] }))
-  const breakdown = await getTerminalBreakdown(terminalRes.data || [], actor.orgId)
+  const breakdown = await getTerminalBreakdown(terminalRes.data || [])
+
+  // 汇总与明细同口径：按旗下网点名下患者（patient_id）归属，不依赖 org_id
+  const scope = { patient_id: _.in(breakdown.patientIds) }
+  const emptyScope = breakdown.patientIds.length === 0
+  const [usageCountRes, repurchase] = emptyScope
+    ? [{ total: 0 }, { repurchaseDue7d: 0, repurchaseOverdue: 0 }]
+    : await Promise.all([
+        db.collection('patient_product_usage').where(scope).count().catch(() => null),
+        getRepurchaseCounts(scope),
+      ])
 
   return {
     orgId: actor.orgId,
     orgName: (orgRes && orgRes.data && orgRes.data.name) || '',
     summary: {
       terminalCount: toCount(terminalCountRes),
-      patientCount: breakdown.patientCount,
+      patientCount: breakdown.patientIds.length,
       usageCount: toCount(usageCountRes),
       repurchaseDue7d: repurchase.repurchaseDue7d,
       repurchaseOverdue: repurchase.repurchaseOverdue,
@@ -1825,25 +3348,32 @@ async function getChainOverview(event) {
  * 每网点 4 次轻量查询（关联患者 count / list + 用药 count + 临期 count），分批并发 20 个网点，
  * 200+ 网点也不会一次打爆云数据库。
  * 归属口径：用药 / 复购按 patient_terminal 名下患者归属；患者挂多网点时逐网点各计一次。
+ *
+ * @returns {Promise<{ rows: object[], patientIds: string[] }>} 明细行 + 全部名下患者 ID（汇总去重用）
  */
-async function getTerminalBreakdown(terminals, orgId) {
+async function getTerminalBreakdown(terminals) {
   const rows = []
   const linkedPatientIds = new Set()
 
   for (let i = 0; i < terminals.length; i += 20) {
     const chunk = terminals.slice(i, i + 20)
-    const results = await Promise.all(chunk.map((t) => getTerminalBreakdownRow(t, orgId)))
+    const results = await Promise.all(chunk.map((t) => getTerminalBreakdownRow(t)))
     results.forEach(({ row, patientIds }) => {
       rows.push(row)
       patientIds.forEach((id) => linkedPatientIds.add(id))
     })
   }
 
-  return { rows, patientCount: linkedPatientIds.size }
+  return { rows, patientIds: [...linkedPatientIds] }
 }
 
-/** 单网点明细行 + 名下患者 ID（患者 ID 供汇总去重用，不进返回行） */
-async function getTerminalBreakdownRow(terminal, orgId) {
+/**
+ * 单网点明细行 + 名下患者 ID（患者 ID 供汇总去重用，不进返回行）
+ *
+ * 绑定来源拆分（需求 2）：patient_terminal.source = scan（患者扫码自动绑定）
+ * / manual（终端手动关联）；历史数据无 source 的关联计入手动。
+ */
+async function getTerminalBreakdownRow(terminal) {
   const [linkCountRes, linkRes] = await Promise.all([
     db.collection('patient_terminal').where({ terminal_id: terminal._id }).count().catch(() => null),
     db.collection('patient_terminal')
@@ -1852,12 +3382,14 @@ async function getTerminalBreakdownRow(terminal, orgId) {
       .get()
       .catch(() => ({ data: [] })),
   ])
-  const patientIds = [...new Set((linkRes.data || []).map((l) => l.patient_id))]
+  const links = linkRes.data || []
+  const patientIds = [...new Set(links.map((l) => l.patient_id))]
+  const scanBoundCount = links.filter((l) => l.source === 'scan').length
 
   let usageCount = 0
   let dueRepurchaseCount = 0
   if (patientIds.length > 0) {
-    const base = { org_id: orgId, patient_id: _.in(patientIds) }
+    const base = { patient_id: _.in(patientIds) }
     const todayStr = today()
     const dueStr = daysAgo(-7)
     const [usageRes, dueRes] = await Promise.all([
@@ -1878,6 +3410,8 @@ async function getTerminalBreakdownRow(terminal, orgId) {
       province: terminal.province || '',
       city: terminal.city || '',
       patientCount: toCount(linkCountRes),
+      scanBoundCount,
+      manualBoundCount: links.length - scanBoundCount,
       usageCount,
       dueRepurchaseCount,
     },
@@ -1961,8 +3495,8 @@ async function createTerminal(event, payload) {
 
   let orgId = String((payload && (payload.orgId || payload.org_id)) || '').trim()
   if (actor && actor.role === ROLES.TERMINAL) {
-    if (!isChainHQ(actor)) return fail('仅连锁总部可新建网点')
-    if (orgId && orgId !== actor.orgId) return fail('只能为本连锁新建网点')
+    if (!isChainHQ(actor)) return fail('仅连锁总部可新建终端')
+    if (orgId && orgId !== actor.orgId) return fail('只能为本连锁新建终端')
     orgId = actor.orgId
   } else {
     requireAdmin(actor)
@@ -2084,6 +3618,8 @@ async function bindPatientTerminal(event, payload) {
     data: {
       patient_id: patientId,
       terminal_id: terminalId,
+      // 绑定来源：手动关联（扫码绑定走 patient 云函数 bindTerminalByScan，写 scan）
+      source: 'manual',
       created_at: now,
     },
   })
@@ -2095,6 +3631,88 @@ async function bindPatientTerminal(event, payload) {
     created: true,
     message: '关联成功',
   }
+}
+
+/**
+ * 终端二维码信息（terminal / admin / 连锁总部）
+ *
+ * 需求 2 / 3：终端自己出码，患者扫码自动绑定到自己名下。
+ * 云端只做三件事：生成 / 轮换 qr_token、给出 mp 后台出码指引、校验归属。
+ * 小程序码本身由运营在 mp 后台「小程序码」图形化生成（云调用 getwxacodeunlimit 需要
+ * 小程序 AppSecret，当前密钥不具备，故不走云调用）。
+ *
+ * 范围：
+ *   - 单店账号：只能取自己的终端（actor.terminalId），忽略客户端传入的 terminalId
+ *   - 连锁总部（isChainHQ）：可取旗下任意网点，terminalId 必填且必须归属本连锁
+ *   - admin：可取任意网点
+ *
+ * payload: { terminalId?, rotate? }
+ *   rotate=true 时重新生成 qr_token（旧码立即失效，需要重新打印）
+ */
+async function getTerminalQrcode(event, payload) {
+  const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
+  requireRole(actor, ROLES.ADMIN, ROLES.TERMINAL)
+
+  let terminalId = String((payload && (payload.terminalId || payload.terminal_id)) || '').trim()
+  if (actor.role === ROLES.TERMINAL && !isChainHQ(actor)) {
+    if (!actor.terminalId) return fail('当前账号未关联终端，无法生成二维码')
+    // 单店只能取自己的码，忽略客户端传入的 terminalId
+    terminalId = actor.terminalId
+  }
+  if (!terminalId) return fail('缺少终端标识')
+
+  const terminalRes = await db.collection('terminal').doc(terminalId).get().catch(() => null)
+  const terminal = terminalRes && terminalRes.data
+  if (!terminal) return fail('终端不存在')
+  // 连锁总部只能操作本连锁网点
+  if (actor.role === ROLES.TERMINAL && isChainHQ(actor) && terminal.org_id !== actor.orgId) {
+    return fail('网点不属于本连锁，无法生成二维码')
+  }
+  if (terminal.status && terminal.status !== 'active') return fail('该网点已停用')
+
+  const rotate = !!(payload && (payload.rotate || payload.regenerate))
+  let qrToken = terminal.qr_token || ''
+
+  if (rotate || !qrToken) {
+    qrToken = await tqr.pickUniqueQrToken(db)
+    await db.collection('terminal').doc(terminalId).update({
+      data: { qr_token: qrToken, qr_token_updated_at: Date.now() },
+    })
+    // 回读一次，以库里的值为准：
+    // 并发取码时后写入的一方会覆盖前一方，回读保证返回的 scene 一定是当前有效的那个
+    const freshRes = await db.collection('terminal').doc(terminalId).get().catch(() => null)
+    if (freshRes && freshRes.data && freshRes.data.qr_token) {
+      qrToken = freshRes.data.qr_token
+    }
+  }
+
+  const scene = tqr.buildScene(qrToken)
+  const orgName = await resolveOrgName(terminal.org_id)
+
+  return {
+    terminalId,
+    terminalName: terminal.name || '',
+    orgId: terminal.org_id || null,
+    orgName,
+    province: terminal.province || '',
+    city: terminal.city || '',
+    qrToken,
+    scene,
+    /** mp 后台「小程序码」的页面路径 */
+    page: tqr.BIND_PAGE,
+    /** 扫码后在小程序里的落地路径（附 scene，便于运营核对） */
+    bindPath: `/${tqr.BIND_PAGE}?scene=${scene}`,
+    /** mp 后台图形化出码的操作指引 */
+    guide: tqr.buildQrGuide(scene),
+    rotated: rotate,
+  }
+}
+
+/** 取机构名（失败降级为空串） */
+async function resolveOrgName(orgId) {
+  if (!orgId) return ''
+  const res = await db.collection('organization').doc(orgId).get().catch(() => null)
+  return (res && res.data && res.data.name) || ''
 }
 
 /**
@@ -2200,6 +3818,8 @@ async function getTerminalPatients(event, payload) {
         // 主医生 = patient_profile.doctor_id；多对多绑定医生另存 doctorNames
         primaryDoctorName: doctorMap.get(profile.doctor_id) || '',
         doctorNames: doctorNamesByPatient.get(l.patient_id) || [],
+        // 绑定来源：scan（患者扫码自动绑定）/ manual（终端手动关联）；历史数据可能缺失
+        bindSource: l.source || '',
         boundAt: l.created_at || null,
         // 归属网点（总部聚合 / 下钻展示用；单店即本店）
         terminalId: l.terminal_id || '',
@@ -2217,13 +3837,22 @@ async function getTerminalPatients(event, payload) {
  * 患者入图口径：区域字段命中，或挂在区域内任一终端下（patient_terminal）。
  * 只返回关系与基础标识，不含任何症状/健康数据（经销商不可访问患者健康数据）。
  */
-async function getMatchingGraph(event) {
-  const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
-  requireRole(actor, ROLES.DISTRIBUTOR)
-
-  const province = actor.province || ''
-  const city = actor.city || ''
-
+/**
+ * 区域匹配关系原始数据（getMatchingGraph 与 buildDoctorDashboard 共用口径）
+ *
+ * 区域过滤：按经销商负责区域（province/city）过滤终端与患者；
+ * 未设置区域 = 不限区域（返回全量）。患者入图口径：区域字段命中，
+ * 或挂在区域内任一终端下（patient_terminal）。
+ *
+ * @returns {Promise<{
+ *   terminals: object[],             // 区域内终端行
+ *   patientMap: Map<string, object>, // 患者 id → patient_profile 行
+ *   links: object[],                 // 两端都在图内的 patient_terminal 关联
+ *   bindings: object[],              // 图内患者的 doctor_patient_binding（active）
+ *   doctors: object[],               // 绑定涉及的 staff_account 行
+ * }>}
+ */
+async function loadRegionMatchingData(province, city) {
   // 1. 区域内终端
   const terminalWhere = {}
   if (province) terminalWhere.province = province
@@ -2309,6 +3938,54 @@ async function getMatchingGraph(event) {
         .catch(() => ({ data: [] }))
     : { data: [] }
 
+  return { terminals, patientMap, links, bindings, doctors: doctorRes.data || [] }
+}
+
+/**
+ * 申请人当前已获批「派专人沟通」的患者集合（需求 11）
+ *
+ * 复用 patient_access_grant 状态机：只认 approved 且未过期（读时惰性过期）、
+ * granted_ranges 含 communication 的记录。
+ *
+ * @returns {Promise<Set<string>>} patientId 集合
+ */
+async function loadCommunicationGrantedPatients(applicantId, patientIds) {
+  const granted = new Set()
+  if (!applicantId || !patientIds || patientIds.length === 0) return granted
+
+  const res = await db.collection('patient_access_grant')
+    .where({
+      applicant_id: applicantId,
+      patient_id: _.in(patientIds),
+      status: accessGrants.GRANT_STATUS.APPROVED,
+    })
+    .limit(200)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  for (const g of res.data || []) {
+    const cur = await accessGrants.expireIfNeeded(g)
+    if (cur.status !== accessGrants.GRANT_STATUS.APPROVED) continue
+    if ((cur.granted_ranges || []).includes(accessGrants.RANGES.COMMUNICATION)) {
+      granted.add(cur.patient_id)
+    }
+  }
+  return granted
+}
+
+async function getMatchingGraph(event) {
+  const actor = await resolveActor(event, { allowPatient: false, allowStaff: true })
+  requireRole(actor, ROLES.DISTRIBUTOR)
+
+  const province = actor.province || ''
+  const city = actor.city || ''
+  const { terminals, patientMap, links, bindings, doctors } = await loadRegionMatchingData(province, city)
+  const terminalIds = terminals.map((t) => t._id)
+
+  // 沟通权限状态（需求 11）：当前经销商对各患者是否已获批「派专人沟通」——
+  // 只回传授权状态布尔值，不涉及任何患者健康数据
+  const communicationGranted = await loadCommunicationGrantedPatients(actor.sid, [...patientMap.keys()])
+
   return {
     region: { province, city },
     // true = 该经销商未设置负责区域，当前返回全量
@@ -2327,8 +4004,9 @@ async function getMatchingGraph(event) {
       nickname: p.nickname || '',
       province: p.province || '',
       city: p.city || '',
+      communicationGranted: communicationGranted.has(p._id),
     })),
-    doctors: (doctorRes.data || []).map((d) => ({
+    doctors: doctors.map((d) => ({
       id: d._id,
       name: d.name || '',
       title: d.title || '',
@@ -2355,6 +4033,9 @@ const ACTIONS = {
   listThreads,
   getMessages,
   replyMessage,
+  startTerminalThread,
+  startDistributorThread,
+  startDoctorThread,
   requestSettlement,
   getSettlementStatus,
   bindPatient,
@@ -2369,18 +4050,37 @@ const ACTIONS = {
   updateStaffScope,
   listOrgs,
   createOrg,
+  updateOrg,
   listProducts,
   createProduct,
   updateProduct,
   updateProductStatus,
+  // Admin：反馈与需求墙（闭环患者端写入）
+  listFeedbacks,
+  updateFeedbackStatus,
+  listFeatures,
+  updateFeatureStatus,
+  createFeature,
+  // Admin：终端编辑 / 启停
+  updateTerminal,
+  updateTerminalStatus,
   getDeoStats,
   getTerminalStats,
   getChainOverview,
   listTerminals,
   createTerminal,
   bindPatientTerminal,
+  getTerminalQrcode,
   getTerminalPatients,
   getMatchingGraph,
+  // 患者数据授权（需求 13）：申请 + 按授权查看检查报告 / 用药记录
+  requestPatientAccess,
+  listPrescriptions,
+  listMedicalReports,
+  // 沟通权限（需求 11）：经销商派专人与患者沟通，须患者批准
+  requestCommunicationAccess,
+  // 干预项目目录（intervention_item）：与 product 的两层拆分
+  ...ITEM_ACTIONS,
 }
 
 module.exports = { ACTIONS }

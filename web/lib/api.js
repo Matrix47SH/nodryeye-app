@@ -154,6 +154,17 @@ export const api = {
     return data
   },
 
+  /* --- 文件上传（网页端分片上传，绕开 HTTP 网关 100KB 请求体上限） --- */
+  uploadInit: (payload) => request('/api/upload/init', { method: 'POST', body: payload }),
+
+  uploadChunk: (payload) => request('/api/upload/chunk', { method: 'POST', body: payload }),
+
+  uploadComplete: (uploadId) =>
+    request('/api/upload/complete', { method: 'POST', body: { uploadId } }),
+
+  /** cloud:// 文件 ID → 临时预览链接 */
+  fileUrls: (fileIds) => request('/api/files/urls', { method: 'POST', body: { fileIds } }),
+
   /* --- 医生工作台 --- */
   dashboard: () => request('/api/doctor/stats'),
 
@@ -165,6 +176,47 @@ export const api = {
   threads: () => request('/api/doctor/threads'),
 
   messages: (threadId) => request(`/api/doctor/patients/messages/${threadId}`),
+
+  replyMessage: (threadId, content) =>
+    request('/api/doctor/messages', {
+      method: 'POST',
+      body: { threadId, content },
+    }),
+
+  /** 终端与患者建立会话（terminal 角色用） */
+  startTerminalThread: (payload) =>
+    request('/api/doctor/terminal-thread', { method: 'POST', body: payload }),
+
+  /**
+   * 经销商与患者建立会话（需求 11：派专人沟通）
+   *
+   * 前提：该患者已批准「派专人沟通」权限，否则后端拒绝。
+   *
+   * @param {object} payload { patientId }
+   */
+  startDistributorThread: (payload) =>
+    request('/api/doctor/distributor-thread', { method: 'POST', body: payload }),
+
+  /**
+   * 医生主动发起与患者的会话
+   *
+   * 前提：该患者已与当前 DED 建立绑定关系，否则后端拒绝。
+   *
+   * @param {object} payload { patientId }
+   */
+  startDoctorThread: (payload) =>
+    request('/api/doctor/doctor-thread', { method: 'POST', body: payload }),
+
+  /**
+   * 用患者绑定码建立医患关系
+   *
+   * 患者在「我的」页出示 6 位绑定码，DED 在这里输入即可建立服务关系。
+   * 幂等：已绑定则返回 created=false，不重复建。
+   *
+   * @param {string} userCode 6 位大写字母数字
+   */
+  bindPatient: (userCode) =>
+    request('/api/doctor/bind-patient', { method: 'POST', body: { userCode } }),
 
   carePlans: (patientId) => request(`/api/doctor/careplan?patientId=${patientId}`),
 
@@ -205,6 +257,10 @@ export const api = {
   createOrg: (payload) =>
     request('/api/admin/orgs', { method: 'POST', body: payload }),
 
+  /** 编辑机构 CRM 字段（undefined 不改 / 空串清空，口径同后端 updateOrg） */
+  updateOrg: (id, payload) =>
+    request(`/api/admin/orgs/${encodeURIComponent(id)}`, { method: 'POST', body: payload }),
+
   /* --- Admin：终端管理 --- */
   adminTerminals: (filters = {}) => {
     const q = new URLSearchParams()
@@ -218,15 +274,83 @@ export const api = {
   createTerminal: (payload) =>
     request('/api/admin/terminals', { method: 'POST', body: payload }),
 
+  updateTerminal: (id, payload) =>
+    request(`/api/admin/terminals/${encodeURIComponent(id)}`, { method: 'POST', body: payload }),
+
+  setTerminalStatus: (id, status) =>
+    request(`/api/admin/terminals/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      body: { status },
+    }),
+
+  /* --- Admin：反馈与需求墙 --- */
+  adminFeedbacks: (filters = {}) => {
+    const q = new URLSearchParams()
+    if (filters.status) q.set('status', filters.status)
+    if (filters.type) q.set('type', filters.type)
+    const qs = q.toString()
+    return request(`/api/admin/feedbacks${qs ? `?${qs}` : ''}`)
+  },
+
+  updateFeedback: (id, payload) =>
+    request(`/api/admin/feedbacks/${encodeURIComponent(id)}`, { method: 'POST', body: payload }),
+
+  adminFeatures: () => request('/api/admin/features'),
+
+  createFeature: (payload) =>
+    request('/api/admin/features', { method: 'POST', body: payload }),
+
+  updateFeatureStatus: (id, status) =>
+    request(`/api/admin/features/${encodeURIComponent(id)}`, {
+      method: 'POST',
+      body: { status },
+    }),
+
   /* --- Admin：员工所属终端 / 负责区域维护 --- */
   updateStaffScope: (id, scope) =>
     request('/api/admin/staff/scope', { method: 'POST', body: { id, ...scope } }),
 
-  /* --- Admin：产品管理 --- */
+  /* --- 终端上报（门店服务留痕） --- */
+  terminalReports: (filters = {}) => {
+    const q = new URLSearchParams()
+    if (filters.status) q.set('status', filters.status)
+    if (filters.patientId) q.set('patientId', filters.patientId)
+    if (filters.terminalId) q.set('terminalId', filters.terminalId)
+    const qs = q.toString()
+    return request(`/api/terminal/reports${qs ? `?${qs}` : ''}`)
+  },
+
+  createTerminalReport: (payload) =>
+    request('/api/terminal/reports', { method: 'POST', body: payload }),
+
+  setTerminalReportStatus: (id, status) =>
+    request(`/api/terminal/reports/${encodeURIComponent(id)}`, {
+      method: 'POST',
+      body: { status },
+    }),
+
+  /* --- Admin：开屏 Hero 图文 --- */
+  adminSlides: () => request('/api/admin/slides'),
+
+  createSlide: (payload) =>
+    request('/api/admin/slides', { method: 'POST', body: payload }),
+
+  updateSlide: (id, payload) =>
+    request(`/api/admin/slides/${encodeURIComponent(id)}`, { method: 'POST', body: payload }),
+
+  setSlideStatus: (id, enabled) =>
+    request(`/api/admin/slides/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      body: { enabled },
+    }),
+
+  deleteSlide: (id) =>
+    request(`/api/admin/slides/${encodeURIComponent(id)}/delete`, { method: 'POST', body: {} }),
+
+  /* --- Admin：产品管理（产品不再归属机构，无 orgId 筛选） --- */
   adminProducts: (filters = {}) => {
     const q = new URLSearchParams()
     if (filters.status) q.set('status', filters.status)
-    if (filters.orgId) q.set('orgId', filters.orgId)
     if (filters.category) q.set('category', filters.category)
     const qs = q.toString()
     return request(`/api/admin/products${qs ? `?${qs}` : ''}`)
@@ -244,13 +368,106 @@ export const api = {
       body: { status },
     }),
 
+  /* --- 干预项目目录（intervention_item，与产品的两层拆分） --- */
+  interventionItems: (category = '') =>
+    request(`/api/admin/intervention-items${category ? `?category_key=${encodeURIComponent(category)}` : ''}`),
+
+  interventionCategories: () => request('/api/admin/intervention-categories'),
+
+  createInterventionItem: (payload) =>
+    request('/api/admin/intervention-items', { method: 'POST', body: payload }),
+
+  linkInterventionProduct: (itemId, productId) =>
+    request('/api/admin/intervention-items/link-product', {
+      method: 'POST',
+      body: { item_id: itemId, product_id: productId || null },
+    }),
+
+  approveInterventionItem: (id) =>
+    request('/api/admin/intervention-items/approve', { method: 'POST', body: { id } }),
+
+  rejectInterventionItem: (id, reason) =>
+    request('/api/admin/intervention-items/reject', {
+      method: 'POST',
+      body: { id, reason },
+    }),
+
   /* --- 终端患者群 / 经销商匹配关系 --- */
-  terminalPatients: () => request('/api/doctor/terminal-patients'),
+
+  /**
+   * 终端名下患者（含绑定来源 / 归属网点）
+   *
+   * @param {string} [terminalId] 连锁总部按网点下钻时传；单店不传（服务端强制本终端）
+   */
+  terminalPatients: (terminalId) =>
+    request(
+      `/api/doctor/terminal-patients${terminalId ? `?terminalId=${encodeURIComponent(terminalId)}` : ''}`
+    ),
 
   bindPatientTerminal: (payload) =>
     request('/api/doctor/patient-terminal', { method: 'POST', body: payload }),
 
+  /**
+   * 终端二维码信息（扫码绑定用）
+   *
+   * @param {string} [terminalId] 连锁总部取旗下网点时传；单店不传（服务端强制取本终端）
+   * @param {boolean} [rotate] 是否重新生成 qr_token（旧码立即失效）
+   */
+  terminalQrcode: (terminalId, rotate = false) => {
+    const q = new URLSearchParams()
+    if (terminalId) q.set('terminalId', terminalId)
+    if (rotate) q.set('rotate', '1')
+    const qs = q.toString()
+    return request(`/api/doctor/terminal-qrcode${qs ? `?${qs}` : ''}`)
+  },
+
   matchingGraph: () => request('/api/doctor/matching-graph'),
+
+  /* --- 患者数据授权（需求 13） --- */
+
+  /**
+   * 向患者申请查看医疗数据（检查报告 / 用药记录）
+   *
+   * 患者在小程序端批准后，授权期限内才可见对应数据；到期自动失效。
+   *
+   * @param {string} patientId 患者 id（patient_profile._id）
+   * @param {string[]} ranges 申请范围：medical_report / prescription
+   * @param {number} durationDays 申请期限：7 / 30 / 90 / 180 / 365 天
+   * @param {string} [renewFrom] 续期时传被续期的旧授权记录 id
+   */
+  requestPatientAccess: (patientId, ranges, durationDays, renewFrom) =>
+    request('/api/doctor/patient-access', {
+      method: 'POST',
+      body: {
+        patientId,
+        ranges,
+        durationDays,
+        ...(renewFrom ? { renewFrom } : {}),
+      },
+    }),
+
+  /**
+   * 申请「派专人与患者沟通」权限（经销商，需求 11）
+   *
+   * 不是医疗数据授权：患者批准后经销商才能对该患者发起会话（startDistributorThread），
+   * 到期自动失效，患者可随时撤销。
+   *
+   * @param {string} patientId 患者 id（patient_profile._id）
+   * @param {number} durationDays 申请期限：7 / 30 / 90 / 180 / 365 天
+   */
+  requestCommunicationAccess: (patientId, durationDays) =>
+    request('/api/doctor/communication-access', {
+      method: 'POST',
+      body: { patientId, durationDays },
+    }),
+
+  /** 患者用药记录列表（绑定医生直接可见；终端需授权） */
+  patientPrescriptions: (patientId) =>
+    request(`/api/doctor/patients/${encodeURIComponent(patientId)}/prescriptions`),
+
+  /** 患者检查报告列表（可见性口径同上，范围 medical_report） */
+  patientMedicalReports: (patientId) =>
+    request(`/api/doctor/patients/${encodeURIComponent(patientId)}/reports`),
 }
 
 /* ------------------------------------------------------------------ */

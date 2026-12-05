@@ -111,9 +111,20 @@ async function main() {
     const presets = await ql.$$('.qs-preset')
     check('严重度快捷档 5 个', presets.length === 5, `${presets.length} 个`)
 
+    // 症状 / 干预 chip 列表默认收起，点标题才展开 —— 不展开就数不到 chip
+    const symHead = await ql.$('.sc-head')
+    if (symHead) {
+      await symHead.tap()
+      await new Promise((r) => setTimeout(r, 400))
+    }
     const symptomChips = await ql.$$('.sc-chip')
     check('症状 chip 渲染 9 个', symptomChips.length === 9, `${symptomChips.length} 个`)
 
+    const intvHead = await ql.$('.ic-head')
+    if (intvHead) {
+      await intvHead.tap()
+      await new Promise((r) => setTimeout(r, 400))
+    }
     const intvChips = await ql.$$('.ic-chip')
     check('干预 chip ≥5 个（含「更多」）', intvChips.length >= 5, `${intvChips.length} 个`)
 

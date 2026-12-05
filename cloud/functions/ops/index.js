@@ -152,6 +152,11 @@ const COLLECTIONS = [
   // 终端（连锁下属药店网点）与患者-终端多对多
   'terminal',
   'patient_terminal',
+  // 干预项目目录（唯一权威源，可引用 product）
+  'intervention_item',
+  // 患者数据授权 + 用药记录（需求 13）
+  'patient_access_grant',
+  'patient_prescription',
 ]
 
 /** 已有的 8 个集合 */
@@ -285,6 +290,19 @@ exports.main = async (event) => {
         }
       }
       return { ok: true, data: { results } }
+    }
+
+    if (action === 'probeSource') {
+      // 查真实的调用来源 SOURCE（鉴权口径核对用）
+      const ctx = cloud.getWXContext()
+      return {
+        ok: true,
+        data: {
+          source: ctx.SOURCE || '',
+          openid: ctx.OPENID || '',
+          appId: ctx.APPID || '',
+        },
+      }
     }
 
     if (action === 'probeOpenapi') {
@@ -549,13 +567,15 @@ exports.main = async (event) => {
     if (action === 'index') {
       // admin SDK 未暴露 createIndex，尝试底层 request API
       // payload.collection 可只建单个集合的索引（全量太慢会超时）
+      // 索引名直接用定义里的名字（不加集合前缀）——
+      // 与 scripts/ensure-indexes.sh 建出来的名字保持一致，避免两套命名。
       const only = String((event.payload && event.payload.collection) || '')
       const { COLLECTION_INDEXES } = require('./indexes')
       const defs = only ? COLLECTION_INDEXES.filter((d) => d.name === only) : COLLECTION_INDEXES
       const results = []
       for (const def of defs) {
         for (const idx of def.indexes) {
-          const name = `${def.name}_${idx.name}`
+          const name = idx.name
           try {
             const res = await callIndexApi(def.name, name, idx.keys, idx.unique)
             results.push({ collection: def.name, index: name, status: 'ok', raw: res })

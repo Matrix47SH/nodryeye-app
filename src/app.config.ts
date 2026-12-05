@@ -13,6 +13,13 @@ export default defineAppConfig({
     'pages/consult/index',
     'pages/feedback/index',
     'pages/agreement/index',
+    // 图文详情（干眼知识 / 功能说明正文）
+    'pages/knowledge/index',
+    // 患者数据授权管理 / 我的用药记录（需求 13）
+    'pages/access/index',
+    'pages/prescription/index',
+    // 扫码绑定药店（终端小程序码落地页，scene = tb_<qr_token>）
+    'pages/terminal-bind/index',
     'pages/dashboard/index',
     'pages/message/index',
     'pages/chat/index',
@@ -80,15 +87,23 @@ export default defineAppConfig({
   },
 
   // 语音记录转文字（需求 8）
-  // 注意：必须先在微信公众平台「设置-第三方设置-插件管理」添加「微信同声传译」，
-  // 否则小程序编译/预览会报「插件不存在」。provider 与 version 以插件详情页显示为准，
-  // 若与此处不一致请照实替换。
-  plugins: {
-    WechatSI: {
-      version: '0.3.6',
-      provider: 'wx069ba97219f66d99',
-    },
-  },
+  //
+  // 微信同声传译插件（WechatSI）：先用它的「语音输入」能力做语音转文字。
+  // 添加步骤（mp 后台）：
+  //   设置 → 第三方设置 → 插件管理 → 添加插件 → 搜「同声传译」→ 申请
+  // 添加后把下面这段取消注释再重新上传（版本号以 mp 后台实际可用版本为准）。
+  //
+  // 未添加时：语音按钮点下去提示「需先在小程序后台添加「微信同声传译」插件」，
+  //           其余打卡流程不受影响。
+  //
+  // 注意：插件的识别管理器自己负责录音（不接受外部音频文件），
+  //      识别结果在 onStop 的 result 字段 —— 见 components/VoiceInput。
+  // plugins: {
+  //   WechatSI: {
+  //     version: '0.0.7',
+  //     provider: 'wx069ba97219f66d99',
+  //   },
+  // },
   permission: {
     'scope.record': {
       desc: '用于语音记录症状与干预，转成文字帮你快速打卡',

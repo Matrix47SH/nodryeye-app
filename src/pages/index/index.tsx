@@ -8,6 +8,7 @@ import { groupByDate } from '../../utils/heatmap'
 import type { SlotCell } from '../../utils/heatmap'
 import type { Slot, UserSettings } from '../../utils/types'
 import { useFontScaleClass } from '../../utils/font-scale'
+import { consumePendingScene, isSceneBound, TERMINAL_BIND_PAGE } from '../../utils/terminal-scene'
 import './index.scss'
 
 const SETTINGS_KEY = 'user_settings_cache'
@@ -17,6 +18,26 @@ interface LastRecord {
   slot: Slot
   symptoms: { code: string; label: string; severity: number }[]
   intervention: { category: string; item_name: string; count: number } | null
+}
+
+/** 进步数据（patient.getProgress 返回结构） */
+interface ProgressData {
+  severity: {
+    sufficient: boolean
+    prevAvg: number
+    recentAvg: number
+    change: number
+    improved: boolean
+  }
+  adherence: { actual: number; planned: number; rate: number }
+  streak: number
+  milestones: { key: string; days: number; title: string; desc: string }[]
+  milestone: {
+    next: { key: string; days: number; title: string; desc: string } | null
+    progress: number
+    remaining: number
+  }
+  insight: { tone: 'up' | 'down' | 'flat' | 'pending'; headline: string; detail: string }
 }
 
 export default function IndexPage() {
@@ -34,6 +55,8 @@ export default function IndexPage() {
   const [ready, setReady] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const [submitting, setSubmitting] = useState(false)
+  /** 进步数据（内在驱动：让患者看到坚持的改变） */
+  const [progressData, setProgressData] = useState<ProgressData | null>(null)
 
   /** 今天日期（热力图最后一列），供动效定位使用 */
   const todayStr = dates[dates.length - 1] || ''
@@ -108,6 +131,25 @@ export default function IndexPage() {
     }
   }, [])
 
+  /**
+   * 拉取进步数据（不阻塞首页渲染）
+   *
+   * 单独一次调用 —— 失败时首页照常显示，不让「进步卡片」拖累主流程。
+   */
+  const loadProgress = useCallback(async () => {
+    try {
+      const res = (await callCloud('patient', { action: 'getProgress' })) as {
+        ok: boolean
+        data?: ProgressData
+      }
+      if (res?.ok && res.data) {
+        setProgressData(res.data)
+      }
+    } catch (err) {
+      console.error('加载进步数据失败', err)
+    }
+  }, [])
+
   /** 拉取消息未读总数（不阻塞首页渲染） */
   const loadUnread = useCallback(async () => {
     try {
@@ -130,12 +172,25 @@ export default function IndexPage() {
     setReady(true)
   }, [checkOnboarding])
 
+  /**
+   * 扫码落地兜底：患者扫终端小程序码进来时，
+   * 若落点是首页（小程序码未指定 page），把待处理的 scene 消费掉并跳到绑定页。
+   * 已经绑定成功过的 scene 直接跳过，避免微信重放 query 把用户反复弹回绑定页。
+   */
+  const goPendingBind = useCallback(() => {
+    const scene = consumePendingScene()
+    if (!scene || isSceneBound(scene)) return
+    Taro.redirectTo({ url: `${TERMINAL_BIND_PAGE}?scene=${encodeURIComponent(scene)}` })
+  }, [])
+
   // 只用 useDidShow 拉数据：首次进入 + 每次切回 tab 都会触发，
   // 与 useEffect 叠加会打出双份云函数请求
   useDidShow(() => {
     if (!checkOnboarding()) return
+    goPendingBind()
     loadHomeData()
     loadUnread()
+    loadProgress()
   })
 
   const goMessages = () => Taro.navigateTo({ url: '/pages/message/index' })
@@ -202,12 +257,25 @@ export default function IndexPage() {
 
   const reuseLabel = lastRecord
     ? [
-        lastRecord.symptoms.map((s) => s.label).join('+'),
+        lastRecord.symptoms.map((s) => s.label).join('、'),
         lastRecord.intervention?.item_name || '',
       ]
         .filter(Boolean)
         .join(' · ')
     : ''
+
+  /* 进步数据的解构（默认值兜底，避免 undefined 访问） */
+  const insight = progressData?.insight || null
+  const severity = progressData?.severity || {
+    sufficient: false,
+    prevAvg: 0,
+    recentAvg: 0,
+    change: 0,
+    improved: false,
+  }
+  const adherence = progressData?.adherence || { actual: 0, planned: 30, rate: 0 }
+  const milestones = progressData?.milestones || []
+  const milestone = progressData?.milestone || { next: null, progress: 0, remaining: 0 }
 
   return (
     <View className={`page idx ${fontScaleClass}`}>
@@ -275,6 +343,87 @@ export default function IndexPage() {
           ))}
         </View>
       </View>
+
+      {/* 我的进步 —— 让坚持的改变看得见（内在驱动的主展示位） */}
+      {insight && (
+        <View className={`card idx-progress idx-progress--${insight.tone}`}>
+          <View className='idx-progress-head'>
+            <Text className='idx-progress-eyebrow'>MY PROGRESS · 我的进步</Text>
+            <Text className='idx-progress-headline'>{insight.headline}</Text>
+            <Text className='idx-progress-detail'>{insight.detail}</Text>
+          </View>
+
+          {/* 症状改善：前后对比 */}
+          {severity.sufficient && (
+            <View className='idx-progress-compare'>
+              <View className='idx-progress-compare-item'>
+                <Text className='idx-progress-compare-label'>之前</Text>
+                <Text className='idx-progress-compare-value'>{severity.prevAvg}</Text>
+              </View>
+              <Text className='idx-progress-compare-arrow'>
+                {severity.improved ? '↓' : severity.change > 0 ? '↑' : '='}
+              </Text>
+              <View className='idx-progress-compare-item'>
+                <Text className='idx-progress-compare-label'>近两周</Text>
+                <Text className='idx-progress-compare-value idx-progress-compare-value--now'>
+                  {severity.recentAvg}
+                </Text>
+              </View>
+              <View className='idx-progress-compare-tag'>
+                <Text className='idx-progress-compare-tag-text'>
+                  {severity.improved ? '在变轻' : severity.change > 0 ? '有反复' : '稳定'}
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {/* 护理依从性 */}
+          <View className='idx-progress-metrics'>
+            <View className='idx-progress-metric'>
+              <Text className='idx-progress-metric-num'>{adherence.actual}</Text>
+              <Text className='idx-progress-metric-label'>
+                近 30 天护理 {adherence.planned} 天计划
+              </Text>
+            </View>
+            <View className='idx-progress-metric'>
+              <Text className='idx-progress-metric-num'>{streak}</Text>
+              <Text className='idx-progress-metric-label'>连续记录天数</Text>
+            </View>
+          </View>
+
+          {/* 里程碑进度 —— 只用自己能掌控的维度 */}
+          {milestone.next && (
+            <View className='idx-progress-milestone'>
+              <View className='idx-progress-milestone-head'>
+                <Text className='idx-progress-milestone-title'>
+                  下一个里程碑 · {milestone.next.title}
+                </Text>
+                <Text className='idx-progress-milestone-remain'>
+                  还差 {milestone.remaining} 天
+                </Text>
+              </View>
+              <View className='idx-progress-bar'>
+                <View
+                  className='idx-progress-bar-fill'
+                  style={{ width: `${Math.round(milestone.progress * 100)}%` }}
+                />
+              </View>
+            </View>
+          )}
+
+          {milestones.length > 0 && (
+            <View className='idx-progress-badges'>
+              {milestones.map((m) => (
+                <View key={m.key} className='idx-progress-badge'>
+                  <Text className='idx-progress-badge-text'>
+                    {m.title} ✓
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
 
       {/* 和上次一样 —— 一次点击完成打卡 */}
       {lastRecord && (lastRecord.symptoms.length > 0 || lastRecord.intervention) && (

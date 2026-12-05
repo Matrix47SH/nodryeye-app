@@ -53,6 +53,38 @@
   color: var(--ink-muted);
 }
 
+/* --- 主反馈文案（内在驱动主体）--- */
+.rwd-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.rwd-main-title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.rwd-main-desc {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+/* --- 里程碑达成 --- */
+.rwd-milestone {
+  padding: 10rpx var(--s-4);
+  border-radius: var(--r-pill);
+  background: var(--success-soft);
+}
+
+.rwd-milestone-text {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--success);
+}
+
 /* --- 连续天数徽章 --- */
 .rwd-streak {
   display: flex;

@@ -7,10 +7,16 @@
  *   原实现用 cloud.getWXContext().OPENID 过滤，但定时触发器没有用户上下文，
  *   OPENID 为空 → 每次触发都插入一条 _openid:'' 的垃圾周报。
  *   现改为：按时间范围全库扫描 → 取 distinct _openid → 为每个用户幂等生成。
+ *
+ * 鉴权（2026-12-05 上线前检测）：
+ *   此前无任何鉴权，小程序端任意用户可 callFunction 触发全库周报生成。
+ *   现要求「内部调用密钥 + 可信来源（定时触发器 / 开发者工具）」同时满足。
  */
 
 const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
+
+const { requireInternalCall } = require('./_shared/internal-auth')
 
 const db = cloud.database()
 const _ = db.command
@@ -22,7 +28,10 @@ const SYMPTOM_LABELS = {
 
 const SLOT_LABELS = { 1: '晨起段', 2: '上午段', 3: '下午段', 4: '傍晚段', 5: '夜间段' }
 
-exports.main = async () => {
+exports.main = async (event) => {
+  // 内部调用鉴权：定时触发器 / 开发者工具才放行
+  requireInternalCall(event, '周报生成')
+
   const now = new Date()
   const dayOfWeek = now.getDay() || 7
   const thisMonday = new Date(now)

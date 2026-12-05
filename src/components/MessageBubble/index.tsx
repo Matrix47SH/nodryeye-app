@@ -2,7 +2,7 @@ import { View, Text } from '@tarojs/components'
 import './index.scss'
 
 /** 消息来源角色 */
-export type MessageRole = 'patient' | 'doctor' | 'agent'
+export type MessageRole = 'patient' | 'doctor' | 'terminal' | 'agent'
 
 /**
  * 气泡配色
@@ -50,6 +50,7 @@ interface Props {
 const ROLE_LABELS: Record<MessageRole, string> = {
   patient: '',
   doctor: 'DED',
+  terminal: '终端',
   agent: '星球助手',
 }
 
@@ -57,6 +58,7 @@ const ROLE_LABELS: Record<MessageRole, string> = {
 const DEFAULT_ALIGN: Record<MessageRole, MessageAlign> = {
   patient: 'right',
   doctor: 'left',
+  terminal: 'left',
   agent: 'center',
 }
 
@@ -64,6 +66,7 @@ const DEFAULT_ALIGN: Record<MessageRole, MessageAlign> = {
 const DEFAULT_TONE: Record<MessageRole, MessageTone> = {
   patient: 'accent',
   doctor: 'neutral',
+  terminal: 'neutral',
   agent: 'agent',
 }
 

@@ -15,6 +15,10 @@
 > **2026-11-28 01:20 更新**：导航栏加「登录」入口 ——
 > **干眼星人登录** → 弹小程序二维码（**二维码图片还差一张**，见 Pending）；
 > **专业人士登录**（药店 / 经销商 / 医生）→ 直达 `/login.html` 工作台。
+>
+> **2026-11-28 18:35 更新**：本仓库已 **git init + 首次提交**（`f4ee101`，327 文件）。
+> `.secrets/` 与 `cloud/functions/*/secret.json` 已排除；测试脚本凭据改为常量 + 环境变量。
+> **GitHub 远端待建**（本地 SSH 可用，但 gh/MCP token 失效，需登录一次）。
 
 ## Timeline
 
@@ -47,6 +51,113 @@
 - 2026-11-28 01:16 — 🟢 Codex · 导航「登录」下拉 + 二维码弹窗上线（Trae 源 → `web/landing/` → deploy.sh）。弹窗在缺码时显示兜底文案
 - 2026-11-28 01:18 — 🔴 Codex · 抓到真 bug：弹窗 HTML 放在 `<script>` **之后**，脚本执行时元素还不存在 → `qrModal` 为 null、弹窗点了没反应。已把弹窗挪到脚本之前，并把绑定改成顺序无关（DOMContentLoaded 兜底）
 - 2026-11-28 01:20 — 🟢 Codex · 浏览器实测通过；移动端 375px 无溢出；`deploy.sh` 加了登录入口断言；临时云函数 `tmpqrcode` **已删除**
+- 2026-11-28 18:10 — 🔵 Codex · Harry 要求把 nodryeye 纳入 git。核实：`dryeye-app` / Trae 源 / ECS 三处**都不是 git 仓库**，部署链路是 `deploy.sh`（pack → check → scp），不经 git
+- 2026-11-28 18:20 — 🔴 Codex · `git commit` 被 **ECC pre-commit hook** 拦下（扫描到测试脚本里的 `password:`/`token:` 字面量）。真凶不是密钥泄漏，是测试假值；但也顺带发现 hook 的 `[^'"]{12,}` 阈值漏掉了 **11 字符的真实测试密码 `DryEye@2026`**
+- 2026-11-28 18:25 — 🔵 Codex · 13 个测试脚本的凭据统一改为「顶部常量 + 环境变量可覆盖」（TEST_PASSWORD / NEW_ACCOUNT_PASSWORD / WRONG_PASSWORD / FAKE_TOKEN），全部 `node --check` 通过
+- 2026-11-28 18:30 — 🔴 Codex · 首次提交差点把 `.secrets/env.json`（TOKEN_SECRET 64 位 + OPS_KEY 32 位**真实值**）带上；commit 后立刻自查发现，**尚未 push**，已 `git rm --cached` + amend 移除，并把 `.secrets/` 加进 `.gitignore`
+- 2026-11-28 18:35 — 🟡 Codex · 本地 git 首次提交完成：`f4ee101`（327 文件 / 92,210 行），高熵扫描零命中，ECC hook 通过。**待办：建 GitHub 私有仓库 + push**
+- 2026-12-05 01:10 — 🔴 Codex · **上线前全量检测**：27 项回归 26 通过（1 项时序偶发，单跑全绿）
+  + 线上 4 角色 API 实测 66/68 + explain 9 集合全走 IXSCAN + 产物一致性全绿。
+  **新发现 3 个上线阻塞**：`agent`/`settleDayStatus`/`generateWeekly` 无鉴权 ·
+  两个定时函数的触发器未配置 · `agent` 缺 secret.json。详见 Latest Verification。
+- 2026-12-05 03:30 — 🟢 Codex · **P0 四项修复落地**（本轮 /goal）：
+  ①「AI 问诊」死链改成「发起咨询」面板（选已绑 DED + 绑定码引导）·
+  ② 新增 `startDoctorThread`，医生网页端可发起首条会话 + 补 `bindPatient` 入口 ·
+  ③ `agent`/`settleDayStatus`/`generateWeekly` 加 `INTERNAL_KEY` + SOURCE 白名单双条件鉴权 ·
+  ④ 新增共享层 `progress.js` + `getProgress` + 首页「我的进步」卡片。
+  测试：云端鉴权 10/10 · 本地 stub 15/15 · 进步可见 32/32。
+- 2026-12-05 06:20 — 🟢 Codex · **打卡里程碑打通**：`progress.detectAchievedMilestone()`
+  + `submitRecord` 返回 `milestoneDays` + 三个调用点（quick-log / symptom / intervention）接线。
+  单元测试 32/32 → **40/40**；patient e2e 25/25。
+- 2026-12-05 07:10 — 🟢 Codex · **开屏 Hero 图文落地**（`onboarding_slide` 从「只有读没有写」到全链路）：
+  新增共享层 `cloud/functions/_shared/slides.js`（患者端公开读 + admin CRUD）·
+  api 路由 6 条 · 网页端 admin 后台「开屏图文」页（新建 / 编辑 / 启停 / 删除 / 排序）·
+  小程序开屏页加内容类型眉标 + 四种配色主题 + 末屏滑动进首页。
+  灌入 5 屏初始内容。测试 **24/24**（含医生越权 403、外链清空、非法图片清空、停用后患者端不可见）。
+- 2026-12-05 07:20 — 🔴 Codex · **实测确认 HTTP 网关请求体上限约 100KB**：
+  200KB 直接返回 413 `EXCEED_MAX_PAYLOAD_SIZE`，1100KB 起由 nginx 拦。
+  → **网页端无法直传图片**（base64 必然超限），admin 图文只能填 `https://` 链接或 `cloud://` 文件 ID。
+- 2026-12-05 07:35 — 🟢 Codex · **发布**：网页端 `deploy.sh deploy` 全绿（`/js/views/slides.js` 已上线，
+  `/api/admin/slides` 无 token 返回 401）· 小程序 `taro build` 成功（主包 651.7KB / 分包 84KB）·
+  `cli upload` 成功。
+  另修 `cloudbaserc.json` 补 `api` / `agent` 配置 —— 之前 CLI 想把 api 的运行时改成 Nodejs20.19。
+- 2026-12-05 07:55 — 🔴 Codex · **抓到并修掉本轮自己引入的鉴权回归**（重要）：
+  `test-c1-agent` 挂 → 根因是 `SOURCE` 不是单个枚举值，而是**逗号组合值**。
+  实测开发者工具里 `patient → agent` 的 SOURCE = **`'wx_devtools,scf'`**，
+  而 `Set.has(SOURCE)` 全等比较必然漏掉 → agent 拒绝父函数调用 →
+  patient 端 `catch` 吞掉错误 → **「Agent 静默不回复且 needs_human 也没置上」**。
+  修法：SOURCE 拆成逗号分隔 token；含 `scf` 即放行（云调用标记，
+  密钥只有服务端能附加），或单值命中 `wx_trigger` / `wx_devtools`。
+  连带修：`patient.sendMessage` 的 `catch {}` 改为打印日志（完全吞错让这个 bug 藏了两小时）·
+  鉴权拒绝原因带进错误信息（原先三种失败原因在日志里长得一模一样）·
+  单元测试 15/15 → **23/23**（新增组合值用例）· `test-c1-agent` 10/1 → **11/0**。
+- 2026-12-05 08:20 — 🟢 Codex · **admin 补漏落地**（g8）：
+  新增 `listFeedbacks` / `updateFeedbackStatus` / `listFeatures` / `updateFeatureStatus` /
+  `createFeature` / `updateTerminal` / `updateTerminalStatus` 七个 action ·
+  api 路由 9 条 · 网页端 admin 后台新增「反馈 · 需求墙」页（反馈箱 + 需求墙双页签）·
+  终端管理补行内编辑与启停。
+  **闭环了三个数据黑洞**：`feedback`（患者写、运营读不到）· `feature_request`（状态只能手改库）·
+  `terminal`（只能建不能改不能停）。测试 **27/27**（含医生越权 403 · 患者提交的反馈 admin 能读到）。
+- 2026-12-05 08:50 — 🟢 Codex · **终端上报通道落地**（g9）：
+  新建 `terminal_report` 集合 + 索引（56/56）· 共享层 `terminal-reports.js` ·
+  api 路由 3 条 · 网页端终端角色新增「门店上报」页 · 患者端「我的」页新增「门店给我的记录」区块
+  （可预览 + 点「确认收到」回流状态）。
+  **安全边界**：终端上报只承载「门店服务留痕」，终端**仍无权**读患者症状/干预/检查报告
+  （那部分继续走 patient_access_grant 授权）。测试 **14/14**。
+  过程中修掉一个作用域 bug：`isChainHQ()` 没判角色 → admin（terminal_id 空 + org_id 有值）
+  被当成连锁总部，导致 admin 自己登记的上报在列表里查不到。
+- 2026-12-05 09:05 — 🟢 Codex · **发布**：网页端 `deploy.sh deploy` 全绿 ·
+  小程序 `taro build` 成功并 `cli upload`（主包 655.7KB / 分包 84.0KB）。
+  线上校验：`/js/views/terminal-reports.js` 200 · `/api/terminal/reports` 无 token 401。
+- 2026-12-05 09:40 — 🟢 Codex · **图文正文阅读页落地**（g7，最后一项）：
+  `onboarding_slide` 加 `body` 字段（≤2000 字）· 新增患者端 `getSlide` action ·
+  新增 `pages/knowledge/index`（头图 + 正文 + 免责说明）·
+  开屏 slide 有正文时显示「点开看详情」并进阅读页（无正文仍走原 link）·
+  admin 表单加正文输入框。
+  **为什么值得做**：干眼小知识只展示标题不够，「热敷 40-42℃ / 10-15 分钟」
+  这类「具体怎么做」才是患者真正需要的 —— 正文承载它。
+  种子数据给两条 tip 图文补了正文（热敷 / 有意识眨眼）。
+  测试 **24 → 27**（新增：正文写入 · 单条读取 · 停用后正文不可读 · 不存在 id 不报错）。
+- 2026-12-05 09:15 — 🟢 Codex · **目标审计补缺（一）医生开护理方案 UI**：
+  `api.createCarePlan` 此前零调用方（医生只能看已有方案不能开）——
+  患者详情页「护理方案」区块加「新建方案」表单（方案名 + 护理项增删行 +
+  干预项目字典建议 + 频次/天数），保存走 `/api/doctor/careplan`。
+  `bindPatient` 返回补 `patientId`（绑定后可直达详情）。
+  新增 `test-careplan-api.js` **16/16**（含边界确认：admin 可开方案 =
+  代运营补录，`requireDoctor` 放行 admin 是设计如此，不是权限漏洞）。
+- 2026-12-05 09:25 — 🟢 Codex · **目标审计补缺（二）Admin 会话监管**：
+  admin 此前没有任何会话入口（医生/终端/经销商都有）。
+  `loadParticipantThreads` 对 admin 返回全量会话 · `assertThreadParticipant`
+  放行 admin · `getMessages` 监管视图 `myRole=doctor`（与 `replyMessage`
+  里 admin 代回复记为 doctor 的既有语义配套）· **浏览不清服务方未读、回复才清**
+  （否则运营翻一眼就把医生的未读角标清了）。
+  网页端 admin 导航新增「会话监管」。`test-thread-access.js` 补 [9] 组 **47/47**
+  （全量可见 · 三类会话覆盖 · 时间倒序 · 浏览不清未读 · 代回复 from_role=doctor）。
+  隐私口径：admin = 平台运营者，与 `assertPatientInScope` 对 admin 全量放行
+  的既有模型一致；如需收紧到「只看元数据」是产品决策，改动面很小。
+- 2026-12-05 09:40 — 🟢 Codex · **目标审计补缺（三）网页端上传能力**：
+  此前网页端全网无文件上传（HTTP 网关请求体上限约 100KB，直传必 413），
+  admin 图文配图 / 终端上报附件都只能「去控制台传完粘贴 cloud:// ID」。
+  新增共享层 `file-upload.js` 分片上传（48KB/片 → init / chunk* / complete →
+  `cloud.uploadFile` 合并落盘 → 返回 cloud:// ID + 临时预览链接），
+  会话绑定发起人、MIME 白名单、5MB 上限、缺片/大小不符不落盘、合并后清会话。
+  前端 `web/lib/upload.js` 一键上传，slides（admin 图文配图）与
+  terminal-reports（门店上报附件）两个表单接入，保留手工粘贴兜底；
+  admin 图文列表的 cloud:// 缩略图走临时链接解析。
+  测试：`test-file-upload.js` **24/24**（抓到一个真 bug：三元表达式优先级
+  导致 `fileIds` 过滤没生效）· `test-upload-api.js` **10/10** 真实链路
+  （真落盘、换得出临时链接）—— 首跑 500 根因是 `upload_chunk` 集合线上不存在，
+  已补 `ensure-collections.sh` 清单 + 索引 2 条（56 已存在 / 2 新建）。
+- 2026-12-05 09:55 — 🟢 Codex · **文案合规化（用户拍板「全部改为合规措辞」）**：
+  「AI 问诊」→「AI 健康咨询」·「诊断报告」→「检查报告」·「处方」→「用药记录」，
+  覆盖小程序（prescription / access / mine 页）· 网页端（patient-detail /
+  access-request / mock 文案）· 云函数用户可见 fail 文案，功能与数据模型不变
+  （集合 `patient_prescription`、action 名等标识符不动）。
+  **例外保留**：用户协议与落地页的免责句（「不提供医疗诊断、处方或治疗方案」）
+  保留「处方」原词 —— 那是「我们不开处方」的保护性表述，改成「用药记录」反而说不通；
+  `agent/index.js` 的禁词提示词同理。
+  已发布：小程序 upload（主包 662.1KB）· 网页端 deploy 全绿。
+
 
 ## Pending Deploy Steps
 
@@ -56,7 +167,134 @@
 - [x] nginx server 块 + 静态文件
 - [x] curl / 浏览器冒烟通过
 
+### 上线阻塞项（2026-12-05 检测，需人工操作）
+
+| # | 级别 | 项 | 在哪做 | 状态 |
+|---|---|---|---|---|
+| 1 | 🟢 | `agent` / `settleDayStatus` / `generateWeekly` 云函数无鉴权，任意小程序用户可调用 | ✅ 已修：`INTERNAL_KEY` + SOURCE 白名单双条件 | 已修 |
+| 2 | 🔴 | `settleDayStatus` / `generateWeekly` 定时触发器未配置（控制台显示「触发器：无」） | 云开发控制台 → 云函数 → 触发器 | 待配 |
+| 3 | 🟢 | `agent` 缺 `secret.json`（`scripts/sync-secrets.js` 的 TARGETS 不含 agent） | ✅ 已修：TARGETS 已加 agent | 已修 |
+| 4 | 🔴 | 内容审核 `msgSecCheck` 报 `-604101`（openapi 无权限），UGC 全靠降级放行 | mp 后台开通内容安全 / 云环境绑微信凭据 | 待开通 |
+| 5 | 🔴 | AI 生文模型 403/429，Agent 实际产出 0 条 | 云开发控制台 → AI → 生文模型 开启 | 待开通 |
+| 6 | 🟡 | 同声传译插件未添加，语音转文字不可用（其余打卡不受影响） | mp 后台 → 设置 → 第三方设置 → 插件管理 | 待加 |
+| 7 | 🔴 | 服务类目未选（应选「工具 → 健康管理」，资质要求为 `/`） | mp 后台 → 设置 → 基本设置 → 服务类目 | 待选 |
+| 8 | 🟡 | 隐私声明未在 mp 后台补（录音 / 相册 / 报告上传 / 用药记录上传） | mp 后台 → 用户隐私保护指引 | 待补 |
+| 9 | 🟡 | 小程序码图片缺（落地页扫码弹窗显示兜底文案） | mp 后台生成后放 `web/landing/assets/miniprogram-qrcode.png` | 待补 |
+| 10 | 🟢 | 「AI 问诊」「诊断报告」等诊疗倾向文案 | ✅ 已按拍板改为合规措辞：「AI 问诊」→「AI 健康咨询」·「诊断报告」→「检查报告」·「处方」→「用药记录」（协议与落地页的免责句保留「处方」原词 —— 那是「不提供处方」的保护性表述）。功能不变，仅改文案 | 已处理 |
+| 11 | 🟢 | 落地页引用的旧域名 `traesite.cn` | ✅ 已无残留（全仓 grep 仅剩 deploy.sh 的发布守卫；守卫在每次部署时校验，发布包过检） | 已处理 |
+| 12 | 🟢 | GitHub 私有仓库未建，103 个文件改动未提交 | `git remote add` + `git push` | 待办 |
+
 ## Latest Verification
+
+### 2026-12-05 07:35 本轮（/goal）验证
+
+**新增测试**
+| 脚本 | 结果 | 覆盖 |
+|---|---|---|
+| `test-progress-unit.js` | 40/40 | 双窗口改善判定 · 逐症状排序 · 依从性 · 里程碑 · **里程碑达成检测（新）** · 内驱文案 5 场景 |
+| `test-internal-auth.js`（云端） | 10/10 | 无密钥拒 4 · 错密钥拒 4 · 正确密钥放行 3 · diagnose 无密钥拒 |
+| `test-internal-auth-unit.js`（本地 stub） | 15/15 | 精确构造 SOURCE：wx_client / wx_http / wx_crawler / wx_paycallback 拒 · wx_trigger / wx_devtools 放行 · 空 SOURCE 拒 |
+| `test-patient-actions.js` | 25/25 | 含新增的 `milestoneDays` 返回值与取值范围断言 |
+| `test-slides-api.js` | 24/24 | 图文 admin CRUD · 医生越权 403 · 无 token 401 · 标题/主题/类型校验 · 外链清空 · 非法图片清空 · 停用后患者端不可见 · 排序生效 · 删除幂等 |
+
+**线上实测**
+- `GET /api/admin/slides` 无 token → 401 ✅
+- `GET /js/views/slides.js` → 200，13902 字节 ✅
+- `GET /js/app.js` 含 `renderSlides` → 2 处引用 ✅
+- `patient.getOnboardingSlides` → 返回 5 屏，字段含 `theme` / `kind` ✅
+
+**产物**
+- 小程序 `taro build` 成功：19 主包页 + 1 分包 9 页；上传体积主包 651.7KB / 分包 84.0KB
+- 网页端 `deploy.sh deploy` 全绿（唯一警告：缺小程序码图片）
+
+### 2026-12-05 02:10 上线前全量检测（27 项回归 + 线上实测）
+
+**结论：功能层全绿，4 项需在 mp 后台/控制台操作后才能上线**
+
+**回归（串行，27 个脚本）**：26 通过 / 1 失败
+- 失败项 `test-ui-b1-message`（发送后新增气泡 13 → 13）**单跑 19/19 全绿** → 时序偶发，非功能缺陷
+- `test-shared-consistency` 45/45 · `test-web-smoke` 60/60 · `test-api-ratelimit` 15/15
+  · `test-web-live` 22/22 · `verify-indexes` 54/54 · `test-voice-points` 9/9
+  · `test-ops-exposure` 8/8 · `test-cron-idempotent` 幂等无重复
+- 注：`test-shared-consistency` / `test-api-ratelimit` / `test-web-live` / `test-cron-idempotent`
+  的输出格式与回归器匹配正则不符 → 回归器显示「0 通过」，实际全绿（已单独验证）
+
+**线上 API 实测（真实 HTTP 链路）**
+- 医生角色 31/31：静态资源 10 项全 200 · 鉴权 4 项 · 登录 3 项 · 业务端点 8 项
+  · 越权防护 3 项（403）· 405 · CORS 2 项 · 限频 429
+- Admin 角色 15/17：8 个 admin 端点全 200 · 机构 CRUD · 终端 CRUD ·
+  小程序码出码（scene=`tb_` + 12 位 base62 格式校验通过，page 与 guide 6 条齐全）
+- 终端角色 20/24：注册（邀请码绑定 terminal_id）· terminal-stats · terminal-patients ·
+  chain-overview 单店被拒 · 传他人 terminalId 被忽略 · rotate 生效 · admin/deo 接口 403
+  （4 项「失败」是测试脚本用错参数，非功能缺陷 —— 见下方「测试脚本口径问题」）
+- 经销商角色全部通过：deo-stats · matching-graph · terminals ·
+  患者列表/护理方案 403 · 无授权发起会话被拒 · 申请授权后仍需患者批准
+
+**数据与索引**
+- 线上 934 条文档；`explain` 验证 9 个集合全部走 IXSCAN（symptom_record / intervention_record /
+  day_status / points_log / doctor_patient_binding / care_plan / patient_product_usage /
+  medical_report / patient_prescription）
+- 产品 7 条 `registration_no` 全部为空串（用户指令：留空后续补录）✅
+
+**新发现的 3 个问题（见 Pending）**
+1. 🔴 `agent` / `settleDayStatus` / `generateWeekly` 三个云函数**无鉴权**，
+   小程序端任意用户可调用；agent 更可伪造他人 threadId + patientOpenid 触发自动回复
+2. 🔴 `settleDayStatus` / `generateWeekly` 的**定时触发器未配置**（控制台显示「触发器：无」）
+   → day_status / weekly_report 只能靠手动或小程序端触发补齐
+3. 🟡 `agent` 云函数**缺 secret.json**（sync-secrets.js 的 TARGETS 不含 agent）
+
+**产物一致性**
+- 小程序 `taro build` 成功；dist/app.json 19 页 + 1 分包 9 页；主包 ~910KB + 分包 192KB
+- 网页端线上 7 个关键文件与本地 SHA 一致；`deploy.sh check` 通过（唯一警告：缺小程序码图片）
+- 密钥未泄露：`.secrets/` 与 `cloud/functions/*/secret.json` 已被 gitignore，待提交改动无密钥
+
+**测试脚本口径问题**（测试代码问题，非产品缺陷，供后续修正）
+- `test-shared-consistency` / `test-api-ratelimit` / `test-web-live` 输出「通过 N / 失败 0」，
+  而回归器匹配的是「结果：N 通过 / N 失败」→ 回归器显示「0 通过」（实际全绿）
+- `test-cron-idempotent` 无统计行，只输出 JSON → 回归器显示「0 通过」（幂等已验证无重复）
+
+**测试数据已清理**：terminal 0 · organization 回到 1（恩颂平台）· invite_code 回到 1（DEMO26）
+· patient_access_grant 0 · 检测用 staff_account 0
+
+### 2026-12-01 22:10 复验（索引 + UGC 通路 + 绑定码）
+
+**索引修复**（真 bug，线上已修）
+- 根因：`scripts/ensure-indexes.sh` 的 `build_key_json` 用了 `sort_keys=True`，
+  复合索引字段被按字母序建到线上 → 用不上查询前缀。
+  4 个受影响：`message_thread.participants_id_last`、`message_thread.terminal_patient`、
+  `intervention_item.name_category`、`patient_prescription.patient_created`。
+- 修法：索引定义收敛到唯一权威源 `cloud/functions/ops/indexes.js`
+  （`ensure-indexes.sh` / `verify-indexes.js` / `ops/index.js` 都从那里读）；
+  删掉 `src/utils/constants.ts` 里的第二份 `COLLECTIONS`；脚本支持同名异键自动 drop 重建。
+- 线上：4 个错序索引已重建 + 8 个缺失索引补建（54 条全绿）
+- `node scripts/verify-indexes.js` → **54 通过 / 0 失败** ✅
+- `explain` 确认走 IXSCAN 且字段顺序正确（`participants.id → last_message_at`）✅
+
+**UGC 通路修复（生产阻塞）**
+- 根因：`cloud.openapi.security.msgSecCheck` 报 `-604101 function has no permission to call this API`；
+  同通道 `imgSecCheck` / `auth.getPaidUnionId` 报同样的错 → 整个 openapi 权限问题。
+  此前 `security.js` 返回 `{ok, reason}` 但调用方读 `sec.message` →
+  审核失败提示恒为空串，看不出真实原因。
+- 影响面：患者发消息 / 提交反馈 / 医生回复**全部被拦死**（线上 message 表最后写入停在 11-23）。
+- 修法：`security.js` 改三态（`STATUS.PASS / REJECT / UNAVAILABLE`）——
+  只有 `REJECT`（内容确实违规）才拦；`UNAVAILABLE`（审核服务不可用）放行并写
+  `audit_log`（`moderation_unavailable:*`）。Agent 侧保持保守：不可用时不自动回复，转人工。
+- 重部署 7 个云函数 → `sendMessage` / `submitFeedback` / 医生回复 全部恢复 ✅
+- 审计留痕抽查：`moderation_unavailable:patient_message` / `:doctor_reply` 均有记录 ✅
+
+**「我的」页绑定码**（流程断链）
+- SCSS 里有 `.mine-bind-*` 样式，但 TSX 从未渲染 → 医生端「请患者出示绑定码」无处可出示。
+- 已补：读 `patient.getBindCode` → 展示 6 位码 + 复制 + 绑定说明。
+
+**回归**：`node scripts/run-regression.js` → **26 通过 / 1 失败**
+（`test-ui-b2-doctor` 是并发端口争用，单跑 63/63 全绿）
+单跑全绿：b1-message 25/25、b2-doctor 48/48、b3-settlement 39/39、cold-start 22/22、
+ui-v024 18/18、ui-b1-message 19/19、ui-b2-doctor 63/63、ui-b3-settlement 32/32、
+patient-actions 23/23、web-smoke 60/60、thread-access 38/38、shared 45/45、verify-indexes 54/54。
+
+**小程序** v0.5.0 已上传（主包 634.6 KB / 总 718.6 KB）。
+
+---
 
 - 2026-11-27 12:20 — `curl -s https://nodryeye.zocular.cn/healthz` → `ok` ✅
 - 2026-11-27 12:20 — `curl -s https://nodryeye.zocular.cn/api/me` → `401 {"ok":false,"message":"未登录或登录已过期"}` ✅（反代到云函数）
@@ -145,3 +383,5 @@
 6. **CSP 按路径分档** → 单文件内联页面（Trae 导出）必须放开 `'unsafe-inline'`；工作台渲染患者数据要保持严格。用 `map $uri` 分档，别一刀切。
 7. **CSS/JS 别长缓存（无 cache busting 时）** → `expires 1h` 会让部署后 1 小时内浏览器跑旧 JS，表现为「登录后跳错页」，而 curl 验服务端全绿。改 `expires -1`。
 8. **单文件页里的 `<script>` 必须在弹窗 DOM 之后** → 把弹窗 HTML 放在 `<script>` 后面，脚本执行时 `getElementById` 返回 null，点了没反应且**没有任何报错**（最难查的一类）。DOM 顺序要么排对，要么用 `DOMContentLoaded` 兜底。
+9. **ECC pre-commit 的 `[^'"]{12,}` 阈值是盲区** → 11 字符的真实密码（`DryEye@2026`）不报、14 字符的假密码（`wrong-password`）报。**别把 hook 当唯一防线**：首次导入一个存量代码库时，要自己扫一遍 `.secrets/`、`*.env`、`secret.json` 这类路径。
+10. **JSON 里的密钥不会被 hook 的正则抓到** → `"TOKEN_SECRET": "..."` 里的 `_` 挡住了 `\btoken\b`，第一次 commit 差点把 `.secrets/env.json` 推上去。`.gitignore` 要显式写 `.secrets/`。

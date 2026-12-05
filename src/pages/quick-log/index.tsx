@@ -31,7 +31,12 @@ export default function QuickLogPage() {
   const [interventionCategories, setInterventionCategories] = useState<Record<string, string>>({})
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [done, setDone] = useState<null | { earned: number; streak: number; trigger: number }>(null)
+  const [done, setDone] = useState<null | {
+    earned: number
+    streak: number
+    trigger: number
+    milestoneDays: number
+  }>(null)
 
   useEffect(() => {
     let wakeTime: string | null = null
@@ -129,7 +134,7 @@ export default function QuickLogPage() {
       })) as {
         ok: boolean
         message?: string
-        data?: { earned: number; streak: number }
+        data?: { earned: number; streak: number; milestoneDays?: number }
       }
 
       if (!res || !res.ok) {
@@ -141,6 +146,7 @@ export default function QuickLogPage() {
         earned: res.data?.earned || 0,
         streak: res.data?.streak || 0,
         trigger: Date.now(),
+        milestoneDays: res.data?.milestoneDays || 0,
       })
     } catch (err) {
       handleCloudError(err, '提交失败，请重试')
@@ -161,6 +167,7 @@ export default function QuickLogPage() {
             streak={done.streak}
             severity={maxSev}
             trigger={done.trigger}
+            milestoneDays={done.milestoneDays}
           />
 
           <Text className='t-eyebrow'>RECORDED · {slotLabel}</Text>

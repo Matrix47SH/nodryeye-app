@@ -67,6 +67,21 @@
   gap: var(--s-3);
 }
 
+/* 内容类型眉标（产品定位 / 怎么用 / 干眼小知识） */
+.splash-kind {
+  align-self: flex-start;
+  padding: 6rpx var(--s-4);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.splash-kind-text {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  letter-spacing: 0.02em;
+}
+
 .splash-title {
   font-size: var(--fs-xl);
   font-weight: 800;
@@ -78,6 +93,13 @@
   font-size: var(--fs-base);
   color: rgba(255, 255, 255, 0.88);
   line-height: 1.5;
+}
+
+/* 有正文时的「点开看详情」提示 */
+.splash-more {
+  margin-top: 4rpx;
+  font-size: var(--fs-xs);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 /* 最后一屏的「开始使用」按钮 */
@@ -97,4 +119,17 @@
   font-size: var(--fs-md);
   font-weight: 700;
   color: #FFFFFF;
+}
+
+/* 非最后一屏的滑动提示 */
+.splash-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-4) 0;
+}
+
+.splash-hint-text {
+  font-size: var(--fs-sm);
+  color: rgba(255, 255, 255, 0.72);
 }

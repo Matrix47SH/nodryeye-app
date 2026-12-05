@@ -40,6 +40,7 @@ export default function SymptomPage() {
   const [streak, setStreak] = useState(0)
   const [submittedAt, setSubmittedAt] = useState(0)
   const [submittedSymptoms, setSubmittedSymptoms] = useState<SymptomItem[]>([])
+  const [milestoneDays, setMilestoneDays] = useState(0)
 
   useEffect(() => {
     let wakeTime: string | null = null
@@ -93,7 +94,7 @@ export default function SymptomPage() {
       })) as {
         ok: boolean
         message?: string
-        data?: { earned: number; balance: number; todayPoints: number; streak: number }
+        data?: { earned: number; balance: number; todayPoints: number; streak: number; milestoneDays?: number }
       }
 
       if (!res || !res.ok) {
@@ -101,9 +102,10 @@ export default function SymptomPage() {
         return
       }
 
-      const { earned = 0, todayPoints = 0, streak: newStreak = 0 } = res.data || {}
+      const { earned = 0, todayPoints = 0, streak: newStreak = 0, milestoneDays: msDays = 0 } = res.data || {}
       setEarnedPoints(earned)
       setStreak(newStreak)
+      setMilestoneDays(msDays)
       setSubmittedAt(Date.now())
       if (earned > 0) {
         setTodayPoints(todayPoints)
@@ -131,6 +133,7 @@ export default function SymptomPage() {
     setSubmitted(false)
     setEarnedPoints(0)
     setStreak(0)
+    setMilestoneDays(0)
     setSubmittedSymptoms([])
   }
 
@@ -149,6 +152,7 @@ export default function SymptomPage() {
             streak={streak}
             severity={maxSev}
             trigger={submittedAt}
+            milestoneDays={milestoneDays}
           />
 
           <Text className='t-eyebrow'>RECORDED · {slotLabel}</Text>

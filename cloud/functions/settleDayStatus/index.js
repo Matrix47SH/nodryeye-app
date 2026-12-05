@@ -6,10 +6,16 @@
  *   原实现用 cloud.getWXContext().OPENID 过滤，但定时触发器没有用户上下文，
  *   OPENID 为空 → 每次触发都插入一条 _openid:'' 的垃圾记录。
  *   现改为：按时间范围全库扫描 → 取 distinct _openid → 对每个用户幂等 upsert。
+ *
+ * 鉴权（2026-12-05 上线前检测）：
+ *   此前无任何鉴权，小程序端任意用户可 callFunction 触发全库结算。
+ *   现要求「内部调用密钥 + 可信来源（定时触发器 / 开发者工具）」同时满足。
  */
 
 const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
+
+const { requireInternalCall } = require('./_shared/internal-auth')
 
 const db = cloud.database()
 const _ = db.command
@@ -19,7 +25,10 @@ const SYMPTOM_LABELS = {
   burning: '灼烧', stinging: '刺痛', pain: '疼痛', red: '红', swollen: '肿',
 }
 
-exports.main = async () => {
+exports.main = async (event) => {
+  // 内部调用鉴权：定时触发器 / 开发者工具才放行
+  requireInternalCall(event, '每日结算')
+
   const yesterday = new Date()
   yesterday.setDate(yesterday.getDate() - 1)
   const dateStr = formatDate(yesterday)

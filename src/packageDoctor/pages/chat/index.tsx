@@ -10,7 +10,7 @@ import './index.scss'
 /** 消息项 */
 interface ChatMessage {
   id: string
-  fromRole: 'patient' | 'doctor' | 'agent'
+  fromRole: 'patient' | 'doctor' | 'terminal' | 'agent'
   content: string
   costPoints: number
   createdAt: number

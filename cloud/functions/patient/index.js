@@ -21,8 +21,23 @@ const { getDB } = require('./_shared/db')
 const security = require('./_shared/security')
 const points = require('./_shared/points')
 const { aggregateCells, computeStats, toDateStr } = require('./_shared/heatmap')
-const { PATIENT_ACTIONS, PRESET_CATEGORIES } = require('./_shared/catalog-actions')
+const {
+  PATIENT_ACTIONS,
+  PRESET_CATEGORIES,
+  loadMergedItems,
+  matchInterventionItem,
+} = require('./_shared/catalog-actions')
 const { POINT_TYPES } = require('./_shared/point-types')
+const tp = require('./_shared/thread-participants')
+const tqr = require('./_shared/terminal-qrcode')
+const { getSecret } = require('./_shared/secrets')
+// 患者数据授权（需求 13）：患者审批 / 撤销授权 + 处方上传
+const accessGrants = require('./_shared/access-grants')
+const progress = require('./_shared/progress')
+// 开屏 Hero 图文（患者端公开读；admin CRUD 在共享层）
+const slides = require('./_shared/slides')
+// 终端上报（门店服务留痕）：患者端读 + 确认
+const terminalReports = require('./_shared/terminal-reports')
 
 /** 积分规则（需与 src/utils/constants.ts 保持同步） */
 const POINTS = {
@@ -35,6 +50,32 @@ const POINTS = {
   MESSAGE_REPLY: 5,
   /** 语音记录转文字（需求 8） */
   VOICE: 2,
+}
+
+/**
+ * 记录「内容审核服务不可用」
+ *
+ * 审核服务挂着的时候我们放行内容（否则 UGC 全瘫），但必须留痕 ——
+ * 运营要能看出「审核一直没通」，审计也要有据可查。
+ */
+async function recordModerationUnavailable(actor, action, content) {
+  try {
+    await db.collection('audit_log').add({
+      data: {
+        actor_id: (actor && (actor.sid || actor.openid)) || 'unknown',
+        actor_role: (actor && actor.role) || 'patient',
+        action: `moderation_unavailable:${action}`,
+        detail: {
+          reason: 'openapi unavailable (-604101 等)',
+          preview: String(content || '').slice(0, 40),
+        },
+        created_at: Date.now(),
+      },
+    })
+  } catch (err) {
+    // 审计写失败不阻断主流程
+    console.error('[audit] 记录审核不可用失败:', err && err.message ? err.message : err)
+  }
 }
 
 /** 9 项症状标签 */
@@ -166,10 +207,142 @@ async function loadValidCategoryKeys(openid) {
 }
 
 /**
+ * 取患者的 DED 医生 ID（用于 patient_product_usage.doctor_id）
+ *
+ * 优先取 active 的 doctor_patient_binding；没有绑定时退回 patient_profile.doctor_id。
+ * 都取不到则写 null —— 没有医生不等于不记录产品使用。
+ */
+async function resolvePatientDoctorId(profile) {
+  const bindingRes = await db.collection('doctor_patient_binding')
+    .where({ patient_id: profile._id, status: 'active' })
+    .limit(1)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  const binding = (bindingRes.data || [])[0]
+  if (binding && binding.doctor_id) return binding.doctor_id
+  return (profile && profile.doctor_id) || null
+}
+
+/**
+ * 日期加天数（YYYY-MM-DD）
+ */
+function addDays(dateStr, days) {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  dt.setDate(dt.getDate() + days)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`
+}
+
+/**
+ * 幂等写入 patient_product_usage（复购链路核心）
+ *
+ * 幂等键：patient_id + product_id + start_date
+ * 同一天重复打卡不重复写。
+ *
+ * 写失败不影响打卡本身（打卡已成功才走到这里），只记日志。
+ *
+ * @returns {Promise<boolean>} 是否写入成功
+ */
+async function writeProductUsage({ profile, doctorId, item, product, startDate }) {
+  const productId = item.product_id
+  if (!productId) return false
+
+  // 周期优先级：干预项 cycle_days → 产品疗程 duration_days → 30 天兜底
+  const cycleDays = Number(item.cycle_days) > 0
+    ? Math.floor(Number(item.cycle_days))
+    : (Number(product.duration_days) > 0 ? Math.floor(Number(product.duration_days)) : 30)
+  const purchaseQty = Number(item.qty_per_use) > 0 ? Math.floor(Number(item.qty_per_use)) : 1
+
+  const where = {
+    patient_id: profile._id,
+    product_id: productId,
+    start_date: startDate,
+  }
+
+  const existRes = await db.collection('patient_product_usage')
+    .where(where)
+    .limit(1)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  if (existRes.data && existRes.data.length > 0) {
+    // 已存在：只刷新「最近购买日期」，不重复插入
+    const existing = existRes.data[0]
+    await db.collection('patient_product_usage')
+      .doc(existing._id)
+      .update({ data: { last_purchase_date: startDate } })
+      .catch(() => null)
+    return false
+  }
+
+  const now = Date.now()
+  await db.collection('patient_product_usage').add({
+    data: {
+      patient_id: profile._id,
+      patient_openid: profile.openid,
+      product_id: productId,
+      product_name: product.name || item.product_name || item.name || '',
+      brand: product.brand || '',
+      doctor_id: doctorId || null,
+      org_id: (profile && profile.org_id) || null,
+      start_date: startDate,
+      expected_cycle_days: cycleDays,
+      next_purchase_date: addDays(startDate, cycleDays),
+      repurchase_count: 0,
+      purchase_qty: purchaseQty,
+      last_purchase_date: startDate,
+      source: 'checkin',
+      status: 'active',
+      created_at: now,
+    },
+  })
+
+  return true
+}
+
+/**
+ * 解析干预项 → 关联产品（复购链路）
+ *
+ * 优先级：
+ *   1. payload 带 item_id → 直接按 ID 查目录
+ *   2. 否则按 name + category 匹配目录（老客户端 / 离线兜底只有名字）
+ *
+ * catalog：已加载的目录快照（loadMergedItems 的结果），避免逐条查库。
+ *
+ * 返回：{ itemId, productId, qtyPerUse, cycleDays }
+ *   未命中目录或没挂 product 时 productId 为 null。
+ */
+function resolveInterventionProduct(catalog, intervention) {
+  const item = matchInterventionItem(catalog, {
+    itemId: intervention.item_id || '',
+    name: intervention.item_name,
+    categoryKey: intervention.category,
+  })
+  if (!item) {
+    return { itemId: null, productId: null, qtyPerUse: 1, cycleDays: null }
+  }
+
+  const qtyPerUse = Number(item.qty_per_use) > 0 ? Math.floor(Number(item.qty_per_use)) : 1
+  const cycleDays = Number(item.cycle_days) > 0 ? Math.floor(Number(item.cycle_days)) : null
+
+  return {
+    itemId: item._id || null,
+    productId: item.product_id || null,
+    qtyPerUse,
+    cycleDays,
+  }
+}
+
+/**
  * 提交打卡记录（核心路径）
  *
- * payload: { slot, symptoms:[{code,severity}], interventions:[{category,item_name,count,duration_min,custom}], note, source, date }
+ * payload: { slot, symptoms:[{code,severity}], interventions:[{category,item_name,item_id,count,duration_min,custom}], note, source, date }
  * date 仅补录时传入，缺省为今天
+ *
+ * 复购链路：干预项挂了 product_id 时，自动幂等写 patient_product_usage，
+ * 让「产品使用 / 复购统计」真正有数据（此前该表只被读、从不写）。
  */
 async function submitRecord(event, payload) {
   const actor = await requirePatient(event)
@@ -213,6 +386,7 @@ async function submitRecord(event, payload) {
     .map((i) => ({
       category: validCatKeys.has(i.category) ? i.category : 'self',
       item_name: String(i.item_name).slice(0, 30),
+      item_id: i.item_id ? String(i.item_id) : null,
       custom: !!i.custom,
       count: Math.max(1, Math.min(99, Number(i.count) || 1)),
       duration_min: i.duration_min ? Math.max(0, Math.min(600, Number(i.duration_min))) : null,
@@ -224,6 +398,20 @@ async function submitRecord(event, payload) {
     return fail('请至少记录一项症状或干预')
   }
 
+  // ---- 解析干预项 → 关联产品（复购链路）----
+  // 目录只加载一次，逐条在内存里匹配：命中且挂了 product 的才能产生复购记录。
+  const catalog = await loadMergedItems(null, {})
+  const resolved = normalizedInterventions.map((iv) => {
+    const match = resolveInterventionProduct(catalog, iv)
+    return {
+      ...iv,
+      item_id: match.itemId,
+      product_id: match.productId,
+      qty_per_use: match.qtyPerUse,
+      cycle_days: match.cycleDays,
+    }
+  })
+
   const dayLogRes = await db.collection('points_log')
     .where({ _openid: openid, date: dateStr })
     .get()
@@ -233,6 +421,9 @@ async function submitRecord(event, payload) {
 
   let earned = 0
   const logTypes = []
+
+  // 打卡前的连续天数：用于判断这一次是否刚好跨过里程碑阈值
+  const prevStreak = await calcStreak(openid)
 
   // ---- 事务：写入记录 + day_status ----
   await db.runTransaction(async (transaction) => {
@@ -251,7 +442,7 @@ async function submitRecord(event, payload) {
     }
 
     // 2. 干预记录
-    for (const iv of normalizedInterventions) {
+    for (const iv of resolved) {
       await transaction.collection('intervention_record').add({
         data: {
           _openid: openid,
@@ -266,6 +457,9 @@ async function submitRecord(event, payload) {
           note: iv.note || '',
           plan_id: payload.plan_id || null,
           plan_item: payload.plan_item || null,
+          // 两层拆分的关联字段：干预项 ID + 关联产品 ID
+          item_id: iv.item_id || null,
+          product_id: iv.product_id || null,
         },
       })
     }
@@ -288,6 +482,41 @@ async function submitRecord(event, payload) {
       })
     }
   })
+
+  // ---- 复购链路：幂等写 patient_product_usage ----
+  // 放在打卡事务之外：产品使用记录写失败不应回滚打卡成功的结果。
+  let usageWritten = 0
+  const productItems = resolved.filter((iv) => iv.product_id)
+  if (productItems.length > 0) {
+    const profile = await ensureProfile(openid)
+    const doctorId = await resolvePatientDoctorId(profile)
+
+    // 产品批量取（一次查询，避免逐条查库）
+    const productIds = [...new Set(productItems.map((iv) => iv.product_id))]
+    const productRes = await db.collection('product')
+      .where({ _id: _.in(productIds) })
+      .limit(productIds.length)
+      .get()
+      .catch(() => ({ data: [] }))
+    const productMap = new Map((productRes.data || []).map((p) => [p._id, p]))
+
+    for (const iv of productItems) {
+      const product = productMap.get(iv.product_id)
+      if (!product) continue
+      try {
+        const created = await writeProductUsage({
+          profile,
+          doctorId,
+          item: iv,
+          product,
+          startDate: dateStr,
+        })
+        if (created) usageWritten += 1
+      } catch (err) {
+        console.error('[patient] writeProductUsage failed', err)
+      }
+    }
+  }
 
   // ---- 积分（独立事务，避免与记录写入耦合导致整体回滚）----
   // 补录积分按 BACKFILL 计分，且流水落在目标日期
@@ -320,13 +549,21 @@ async function submitRecord(event, payload) {
   const balance = await points.getBalance(openid)
   const streak = await calcStreak(openid)
 
+  // 本次打卡刚好跨过的里程碑（没跨过则为 null）
+  const achieved = progress.detectAchievedMilestone(prevStreak, streak)
+
   return {
     earned,
     balance: balance.balance,
     todayPoints: balance.todayPoints,
     streak,
+    // 本次达成的里程碑天数（1/3/7/14/30/60/100），未达成则为 0
+    milestoneDays: achieved ? achieved.days : 0,
+    milestoneTitle: achieved ? achieved.title : '',
     logTypes,
     recordedAt: recordTs,
+    // 本次打卡新增的产品使用记录数（复购链路写入结果）
+    usageWritten,
   }
 }
 
@@ -736,6 +973,9 @@ async function getCarePlan(event) {
 
 /**
  * 我的产品使用与复购时点
+ *
+ * 字段口径同 src/utils/types.ts PatientProductUsage：
+ *   brand / purchase_qty / last_purchase_date / source 由打卡链路写入。
  */
 async function getProductUsage(event) {
   const actor = await requirePatient(event)
@@ -757,6 +997,62 @@ async function getProductUsage(event) {
 }
 
 /**
+ * 我的产品使用与复购计划（listMyProductUsage）
+ *
+ * 在 getProductUsage 基础上补上展示层需要的派生字段：
+ *   - days_until_next_purchase：距下次复购还有几天（负数=已逾期）
+ *   - is_overdue：是否已过复购时点
+ *   - usage_source：来源（checkin 打卡自动写入 / manual 人工录入）
+ *
+ * 按 next_purchase_date 排序（无复购计划的排在最后）。
+ */
+async function listMyProductUsage(event) {
+  const actor = await requirePatient(event)
+  const profile = await ensureProfile(actor.openid)
+
+  const res = await db.collection('patient_product_usage')
+    .where({ patient_id: profile._id })
+    .limit(100)
+    .get()
+
+  const todayStr = today()
+  const todayTs = Date.parse(todayStr)
+
+  const usages = (res.data || []).map((u) => {
+    const next = u.next_purchase_date || null
+    const nextTs = next ? Date.parse(next) : null
+    const overdueDays = nextTs
+      ? Math.max(0, Math.round((todayTs - nextTs) / 86400000))
+      : 0
+    return {
+      ...u,
+      overdue_days: overdueDays,
+      days_until_next_purchase: nextTs
+        ? Math.round((nextTs - todayTs) / 86400000)
+        : null,
+      is_overdue: nextTs ? nextTs < todayTs : false,
+      usage_source: u.source || 'manual',
+    }
+  })
+
+  usages.sort((a, b) => {
+    const ta = a.next_purchase_date || null
+    const tb = b.next_purchase_date || null
+    if (!ta && !tb) return 0
+    if (!ta) return 1
+    if (!tb) return -1
+    return ta < tb ? -1 : 1
+  })
+
+  const dueCount = usages.filter((u) => u.is_overdue).length
+  const soonCount = usages.filter(
+    (u) => !u.is_overdue && u.days_until_next_purchase !== null && u.days_until_next_purchase <= 7
+  ).length
+
+  return { usages, total: usages.length, dueCount, soonCount }
+}
+
+/**
  * 会话列表
  */
 async function listThreads(event) {
@@ -772,27 +1068,54 @@ async function listThreads(event) {
   const threads = res.data || []
   if (threads.length === 0) return { threads: [] }
 
-  const doctorIds = threads.map((t) => t.doctor_id)
-  const staffRes = await db.collection('staff_account')
-    .where({ _id: _.in(doctorIds) })
-    .limit(50)
-    .get()
-  const staffMap = new Map((staffRes.data || []).map((s) => [s._id, s]))
+  // 服务方名称：医生型取员工姓名，终端型取网点名称
+  const doctorIds = threads.map((t) => t.doctor_id).filter(Boolean)
+  const staffMap = new Map()
+  if (doctorIds.length > 0) {
+    const staffRes = await db.collection('staff_account')
+      .where({ _id: _.in(doctorIds) })
+      .limit(50)
+      .get()
+    ;(staffRes.data || []).forEach((s) => staffMap.set(s._id, s))
+  }
+
+  const terminalIds = threads.map((t) => t.terminal_id).filter(Boolean)
+  const terminalMap = new Map()
+  if (terminalIds.length > 0) {
+    const termRes = await db.collection('terminal')
+      .where({ _id: _.in(terminalIds) })
+      .limit(50)
+      .get()
+      .catch(() => ({ data: [] }))
+    ;(termRes.data || []).forEach((t) => terminalMap.set(t._id, t))
+  }
 
   return {
-    threads: threads.map((t) => ({
-      id: t._id,
-      doctorId: t.doctor_id,
-      doctorName: (staffMap.get(t.doctor_id) || {}).name || '医生',
-      lastPreview: t.last_preview || '',
-      lastMessageAt: t.last_message_at,
-      unread: t.patient_unread || 0,
-      needsHuman: !!t.needs_human,
-      // 结算状态：待患者确认 / 已结算 / 已拒绝
-      settlementStatus: t.settlement_status || (t.resolved ? 'settled' : 'none'),
-      pendingAmount: t.pending_amount || 0,
-      resolved: t.resolved === true,
-    })),
+    threads: threads.map((t) => {
+      const threadType = tp.normalizeThreadType(t)
+      const counterpartyName =
+        threadType === tp.THREAD_TYPES.TERMINAL
+          ? (terminalMap.get(t.terminal_id) || {}).name || '终端'
+          : (staffMap.get(t.doctor_id) || {}).name || '医生'
+
+      return {
+        id: t._id,
+        // doctorId / doctorName 保留老字段（小程序端在用）
+        doctorId: t.doctor_id,
+        doctorName: counterpartyName,
+        threadType,
+        counterpartyRole: threadType,
+        counterpartyName,
+        lastPreview: t.last_preview || '',
+        lastMessageAt: t.last_message_at,
+        unread: t.patient_unread || 0,
+        needsHuman: !!t.needs_human,
+        // 结算状态：待患者确认 / 已结算 / 已拒绝
+        settlementStatus: t.settlement_status || (t.resolved ? 'settled' : 'none'),
+        pendingAmount: t.pending_amount || 0,
+        resolved: t.resolved === true,
+      }
+    }),
   }
 }
 
@@ -827,14 +1150,22 @@ async function getMessages(event, payload) {
     })
   }
 
-  const staffRes = thread.doctor_id
-    ? await db.collection('staff_account').doc(thread.doctor_id).get().catch(() => null)
-    : null
-  const doctorName = (staffRes && staffRes.data && staffRes.data.name) || '医生'
+  const threadType = tp.normalizeThreadType(thread)
+  let doctorName = '医生'
+  if (threadType === tp.THREAD_TYPES.TERMINAL && thread.terminal_id) {
+    const termRes = await db.collection('terminal').doc(thread.terminal_id).get().catch(() => null)
+    doctorName = (termRes && termRes.data && termRes.data.name) || '终端'
+  } else if (thread.doctor_id) {
+    const staffRes = await db.collection('staff_account').doc(thread.doctor_id).get().catch(() => null)
+    doctorName = (staffRes && staffRes.data && staffRes.data.name) || '医生'
+  }
 
   return {
     threadId,
     doctorName,
+    threadType,
+    counterpartyRole: threadType,
+    counterpartyName: doctorName,
     // 结算状态：待患者确认 / 已结算 / 已拒绝 / 无
     settlementStatus: thread.settlement_status || (thread.resolved ? 'settled' : 'none'),
     pendingAmount: thread.pending_amount || 0,
@@ -851,33 +1182,188 @@ async function getMessages(event, payload) {
 }
 
 /**
+ * 扫码绑定终端（患者侧）
+ *
+ * 需求 2 / 3：终端自己在 mp 后台生成小程序码（scene = tb_<qr_token>）贴在店里，
+ * 患者微信扫一扫进小程序 → 这里校验 scene → 自动把患者挂到该终端名下。
+ *
+ * payload: { scene }
+ * 幂等：同一 (patient, terminal) 只写一条 patient_terminal。
+ * 不自动建会话：患者绑定后可在「专业咨询」里主动发起与终端的会话。
+ */
+async function bindTerminalByScan(event, payload) {
+  const actor = await requirePatient(event)
+  const scene = String((payload && payload.scene) || '').trim()
+  if (!tqr.isValidScene(scene)) return fail('二维码无效，请重新扫描')
+
+  const qrToken = tqr.parseScene(scene)
+  const terminalRes = await db
+    .collection('terminal')
+    .where({ qr_token: qrToken })
+    .limit(1)
+    .get()
+    .catch(() => ({ data: [] }))
+  const terminal = terminalRes.data && terminalRes.data[0]
+  if (!terminal) return fail('二维码无效，请重新扫描')
+  if (terminal.status && terminal.status !== 'active') return fail('该网点已停用')
+
+  const profile = await ensureProfile(actor.openid)
+
+  // 幂等：已绑定则直接返回终端信息
+  const existRes = await db.collection('patient_terminal')
+    .where({ patient_id: profile._id, terminal_id: terminal._id })
+    .limit(1)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  let created = false
+  if (!existRes.data || existRes.data.length === 0) {
+    await db.collection('patient_terminal').add({
+      data: {
+        patient_id: profile._id,
+        terminal_id: terminal._id,
+        // 绑定来源：扫码自动绑定（终端手动关联走 doctor-actions 的 bindPatientTerminal，写 manual）
+        source: 'scan',
+        created_at: Date.now(),
+      },
+    })
+    created = true
+  }
+
+  const orgName = await resolveTerminalOrgName(terminal.org_id)
+
+  return {
+    created,
+    terminalId: terminal._id,
+    terminalName: terminal.name || '',
+    orgId: terminal.org_id || null,
+    orgName,
+    province: terminal.province || '',
+    city: terminal.city || '',
+    message: created ? '绑定成功' : '您已绑定该网点',
+  }
+}
+
+/** 取终端所属机构名（失败降级为空串） */
+async function resolveTerminalOrgName(orgId) {
+  if (!orgId) return ''
+  const res = await db.collection('organization').doc(orgId).get().catch(() => null)
+  return (res && res.data && res.data.name) || ''
+}
+
+/**
+ * 患者与终端（药店）建立会话
+ *
+ * 需求 3：终端（单店）应能在后台与本终端患者沟通。
+ * 患者侧入口：指定 terminalId → 找到该终端的员工 → 建会话。
+ * 幂等：同一 (terminal, patient) 只有一条会话。
+ */
+async function startTerminalThread(event, payload) {
+  const actor = await requirePatient(event)
+  const profile = await ensureProfile(actor.openid)
+  const terminalId = String((payload && payload.terminalId) || '').trim()
+  if (!terminalId) return fail('缺少终端标识')
+
+  const terminalRes = await db.collection('terminal').doc(terminalId).get().catch(() => null)
+  const terminal = terminalRes && terminalRes.data
+  if (!terminal) return fail('终端不存在')
+  if (terminal.status && terminal.status !== 'active') return fail('该终端已停用')
+
+  // 患者必须已挂在该终端名下（patient_terminal）
+  const linkRes = await db.collection('patient_terminal')
+    .where({ patient_id: profile._id, terminal_id: terminalId })
+    .limit(1)
+    .get()
+    .catch(() => ({ data: [] }))
+  if (!linkRes.data || linkRes.data.length === 0) {
+    return fail('您尚未关联该终端')
+  }
+
+  // 取该终端的员工账号作为服务方参与方
+  const staffRes = await db.collection('staff_account')
+    .where({ role: ROLES.TERMINAL, terminal_id: terminalId, status: 'active' })
+    .limit(1)
+    .get()
+    .catch(() => ({ data: [] }))
+  const staff = (staffRes.data && staffRes.data[0]) || null
+  if (!staff) return fail('该终端暂无可用服务人员')
+
+  const result = await tp.createOrReuseThread({
+    threadType: tp.THREAD_TYPES.TERMINAL,
+    serviceId: staff._id,
+    serviceName: staff.name || terminal.name || '',
+    terminalId,
+    orgId: terminal.org_id || null,
+    patientId: profile._id,
+    patientOpenid: actor.openid,
+    patientName: profile.nickname || '',
+  })
+
+  return {
+    threadId: result.threadId,
+    created: result.created,
+    terminalId,
+    terminalName: terminal.name || '',
+    counterpartyName: staff.name || terminal.name || '',
+  }
+}
+
+/**
  * 发送消息（消耗积分）
+ *
+ * 两种入口：
+ *   1. doctorId —— 医生型会话（原有路径，需先有医患绑定）
+ *   2. threadId —— 终端型会话（已在 startTerminalThread 建好会话，
+ *      患者直接在既有终端会话里发言，不重复建会话）
  */
 async function sendMessage(event, payload) {
   const actor = await requirePatient(event)
   const profile = await ensureProfile(actor.openid)
   const doctorId = String(payload.doctorId || '')
+  const threadIdInput = String(payload.threadId || '').trim()
   const content = String(payload.content || '').trim().slice(0, 500)
 
-  if (!doctorId) return fail('缺少医生标识')
+  if (!doctorId && !threadIdInput) return fail('缺少会话标识')
   if (!content) return fail('消息内容不能为空')
 
-  // 确认该医生确实与患者绑定
-  const bindingRes = await db.collection('doctor_patient_binding')
-    .where({ doctor_id: doctorId, patient_id: profile._id, status: 'active' })
-    .limit(1)
-    .get()
-  if (!bindingRes.data || bindingRes.data.length === 0) {
-    return fail('尚未与该医生建立关联')
+  let threadType = tp.THREAD_TYPES.DOCTOR
+  let existingThread = null
+
+  if (threadIdInput) {
+    // 终端型会话：校验归属后直接复用
+    const threadRes = await db.collection('message_thread').doc(threadIdInput).get().catch(() => null)
+    existingThread = threadRes && threadRes.data
+    if (!existingThread) return fail('会话不存在')
+    if (existingThread.patient_id !== profile._id) {
+      const err = new Error('无权访问该会话')
+      err.statusCode = 403
+      throw err
+    }
+    threadType = tp.normalizeThreadType(existingThread)
+  } else {
+    // 医生型会话：确认该医生确实与患者绑定
+    const bindingRes = await db.collection('doctor_patient_binding')
+      .where({ doctor_id: doctorId, patient_id: profile._id, status: 'active' })
+      .limit(1)
+      .get()
+    if (!bindingRes.data || bindingRes.data.length === 0) {
+      return fail('尚未与该医生建立关联')
+    }
   }
 
   // 内容安全审核（必须在扣积分之前 —— 否则违规消息会先扣费再被拒）
+  //   status='reject'      → 内容违规，拦截（且不扣积分）
+  //   status='unavailable' → 审核服务不可用（权限没开通 / 配额耗尽）。
+  //     不是内容有问题，放行但记审计 —— 否则审核服务一挂，患者就发不出消息。
   const sec = await security.checkText(content, {
     scene: security.SCENES.CHAT,
     openid: actor.openid,
   })
-  if (!sec.ok) {
+  if (!sec.ok && sec.status === security.STATUS.REJECT) {
     return fail(sec.message)
+  }
+  if (!sec.ok) {
+    await recordModerationUnavailable(actor, 'patient_message', content)
   }
 
   // 消耗积分（余额不足直接失败）
@@ -891,72 +1377,87 @@ async function sendMessage(event, payload) {
 
   const now = Date.now()
 
-  // 找到或创建会话
-  const threadRes = await db.collection('message_thread')
-    .where({ doctor_id: doctorId, patient_id: profile._id })
-    .limit(1)
-    .get()
-
+  // 找到或创建会话（participants 模型：服务方 + 患者）
   let threadId
-  if (threadRes.data && threadRes.data.length > 0) {
-    threadId = threadRes.data[0]._id
-    await db.collection('message_thread').doc(threadId).update({
-      data: {
-        last_message_at: now,
-        last_preview: content.slice(0, 50),
-        doctor_unread: (threadRes.data[0].doctor_unread || 0) + 1,
-      },
-    })
+  let thread = existingThread
+  if (threadIdInput) {
+    threadId = threadIdInput
   } else {
-    const addRes = await db.collection('message_thread').add({
-      data: {
-        doctor_id: doctorId,
-        patient_id: profile._id,
-        patient_openid: actor.openid,
-        last_message_at: now,
-        last_preview: content.slice(0, 50),
-        patient_unread: 0,
-        doctor_unread: 1,
-        agent_used: false,
-        needs_human: false,
-        created_at: now,
-      },
+    const staffRes = await db.collection('staff_account').doc(doctorId).get().catch(() => null)
+    const staff = (staffRes && staffRes.data) || {}
+    const created = await tp.createOrReuseThread({
+      threadType: tp.THREAD_TYPES.DOCTOR,
+      serviceId: doctorId,
+      serviceName: staff.name || '医生',
+      terminalId: staff.terminal_id || null,
+      orgId: staff.org_id || null,
+      patientId: profile._id,
+      patientOpenid: actor.openid,
+      patientName: profile.nickname || '',
     })
-    threadId = addRes._id
+    threadId = created.threadId
+    thread = created.thread
   }
 
-  await db.collection('message').add({
+  await db.collection('message_thread').doc(threadId).update({
     data: {
-      thread_id: threadId,
-      from_role: 'patient',
-      from_id: actor.openid,
-      content,
-      cost_points: cost,
-      created_at: now,
+      last_message_at: now,
+      last_preview: content.slice(0, 50),
+      doctor_unread: ((thread && thread.doctor_unread) || 0) + 1,
     },
+  })
+
+  await tp.appendMessage({
+    threadId,
+    fromRole: 'patient',
+    fromId: actor.openid,
+    fromIdType: 'openid',
+    content,
+    costPoints: cost,
+    createdAt: now,
   })
 
   // Agent 自动回复（异步，不阻塞患者发送）
   // Agent 免费回复；无法处理时置 needs_human=true，医生端收到待办
+  // 仅医生型会话触发 —— Agent 是「眼科助手」，终端会话由药店人员自己接待
   let agentReply = null
-  try {
-    const agentRes = await cloud.callFunction({
-      name: 'agent',
-      data: {
-        action: 'handlePatientMessage',
-        payload: {
-          threadId,
-          patientOpenid: actor.openid,
-          doctorId,
-          patientMessage: content,
+  /** Agent 判定诊断信息（排查用） */
+  let agentDebug = null
+  if (threadType === tp.THREAD_TYPES.DOCTOR) {
+    try {
+      const agentRes = await cloud.callFunction({
+        name: 'agent',
+        data: {
+          action: 'handlePatientMessage',
+          // 内部调用鉴权：agent 只接受「内部密钥 + 可信来源」的调用
+          internalKey: getSecret('INTERNAL_KEY'),
+          payload: {
+            threadId,
+            patientOpenid: actor.openid,
+            doctorId,
+            patientMessage: content,
+          },
         },
-      },
-    })
-    if (agentRes?.result?.ok && agentRes.result.data?.reply) {
-      agentReply = agentRes.result.data.reply
+      })
+      if (agentRes?.result?.ok && agentRes.result.data?.reply) {
+        agentReply = agentRes.result.data.reply
+      }
+      // Agent 的判定结果透传给调用方，便于排查「为什么没自动回复」
+      agentDebug = agentRes?.result?.data?.debug || null
+      // 失败原因也带出来 —— 只看 agentDebug 会漏掉「调用被拒」这一类
+      if (!agentRes?.result?.ok) {
+        agentDebug = {
+          ...(agentDebug || {}),
+          callFailed: true,
+          agentMessage: (agentRes && agentRes.result && agentRes.result.message) || '',
+        }
+      }
+    } catch (err) {
+      // Agent 失败不影响消息发送，但必须留痕 ——
+      // 完全吞掉会让「Agent 调不通」和「Agent 正常不回复」表现一模一样，
+      // 排查时只能靠猜（这次就是这么漏掉一个鉴权回归）。
+      console.error('[patient] agent 调用失败:', err && err.message ? err.message : err)
     }
-  } catch {
-    // Agent 失败不影响消息发送
   }
 
   return {
@@ -964,6 +1465,7 @@ async function sendMessage(event, payload) {
     costPoints: cost,
     balance: balanceRes.balance,
     agentReply,
+    agentDebug,
   }
 }
 
@@ -1131,6 +1633,107 @@ async function listReports(event, payload) {
     .get()
 
   return { reports: res.data || [] }
+}
+
+/* ------------------------------------------------------------------ */
+/* 患者数据授权（需求 13）                                              */
+/*                                                                     */
+/* 口径：patient_access_grant 的 patient_id 是 patient_profile._id，    */
+/* 不是 openid —— 每个入口都先 ensureProfile 翻译一次再调共享层。        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 我收到的数据授权申请 / 授权记录列表
+ *
+ * 覆盖全状态（pending / approved / rejected / expired / revoked），
+ * 已到期的 approved 记录读时惰性置 expired（见 access-grants.expireIfNeeded）。
+ */
+async function listMyAccessRequests(event, payload) {
+  const actor = await requirePatient(event)
+  const profile = await ensureProfile(actor.openid)
+  return accessGrants.listForPatient(event, { ...payload, patient_id: profile._id })
+}
+
+/**
+ * 审批授权申请（批准 / 拒绝）
+ *
+ * 批准时可改期限（不得长于申请期限，共享层强制取 min）；
+ * 拒绝可填原因（会回传给申请人）。
+ *
+ * payload: { grant_id, approve:boolean, ranges?:[], duration_days?:number, reason?:string }
+ */
+async function decideAccessRequest(event, payload) {
+  const actor = await requirePatient(event)
+  const profile = await ensureProfile(actor.openid)
+  return accessGrants.decide(event, { ...payload, patient_id: profile._id })
+}
+
+/**
+ * 撤销授权（患者随时可撤销已批准的授权）
+ *
+ * payload: { grant_id, reason?:string }
+ */
+async function revokeAccessGrant(event, payload) {
+  const actor = await requirePatient(event)
+  const profile = await ensureProfile(actor.openid)
+  return accessGrants.revoke(event, { ...payload, patient_id: profile._id })
+}
+
+/**
+ * 上传处方（元数据登记）
+ *
+ * 文件本体由小程序直传云存储（prescriptions/<openid>/ 目录），
+ * 也支持纯录入（只填名称 / 有效期，不传 file_id）。
+ *
+ * payload: { file_id?, name, valid_until? }（valid_until: YYYY-MM-DD）
+ */
+async function uploadPrescription(event, payload) {
+  const actor = await requirePatient(event)
+  const profile = await ensureProfile(actor.openid)
+
+  const fileId = String((payload && payload.file_id) || '').trim()
+  const name = String((payload && payload.name) || '').trim().slice(0, 100)
+  const validUntil = String((payload && payload.valid_until) || '').trim().slice(0, 10)
+
+  if (!fileId && !name) return fail('请上传处方图片或填写处方名称')
+  if (validUntil && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) return fail('有效期格式不正确')
+
+  const addRes = await db.collection('patient_prescription').add({
+    data: {
+      _openid: actor.openid,
+      patient_id: profile._id,
+      file_id: fileId,
+      name: name || '处方',
+      valid_until: validUntil || null,
+      created_at: Date.now(),
+    },
+  })
+
+  return {
+    prescriptionId: addRes._id,
+    file_id: fileId,
+    name: name || '处方',
+    valid_until: validUntil || null,
+  }
+}
+
+/**
+ * 我的处方列表（按上传时间倒序）
+ */
+async function listMyPrescriptions(event, payload) {
+  const actor = await requirePatient(event)
+  const profile = await ensureProfile(actor.openid)
+
+  const limit = Math.min(100, Math.max(1, Number(payload && payload.limit) || 20))
+
+  const res = await db.collection('patient_prescription')
+    .where({ patient_id: profile._id })
+    .orderBy('created_at', 'desc')
+    .limit(limit)
+    .get()
+    .catch(() => ({ data: [] }))
+
+  return { prescriptions: res.data || [] }
 }
 
 /**
@@ -1438,27 +2041,36 @@ async function voteFeature(event, payload) {
 }
 
 /**
- * 开屏图文引导页 slide（需求 13）
+ * 开屏 Hero 图文（患者端公开读）
  *
- * 运营在 onboarding_slide 配置的公开内容，只返回 enabled 的 slide，按 order 升序。
- * 不做鉴权：slide 是全局公开图文，开屏在进入业务前展示。
+ * 委托给共享层 slides.js —— admin 后台与患者端共用同一份字段口径。
+ * 不做鉴权：图文是全局公开内容，开屏在进入业务前展示。
  */
 async function getOnboardingSlides() {
-  const res = await db.collection('onboarding_slide')
-    .where({ enabled: true })
-    .orderBy('order', 'asc')
-    .limit(10)
-    .get()
+  return slides.getPublicSlides()
+}
 
-  return {
-    slides: (res.data || []).map((s) => ({
-      image_url: s.image_url || '',
-      title: s.title || '',
-      subtitle: s.subtitle || '',
-      link: s.link || '',
-      order: s.order || 0,
-    })),
-  }
+/**
+ * 单条开屏图文正文（患者端阅读页用）
+ */
+async function getSlide(event, payload) {
+  return slides.getPublicSlide(event, payload)
+}
+
+/**
+ * 我收到的门店上报（患者端）
+ *
+ * 委托给共享层 terminal-reports.js —— 与终端端上报走同一份数据与归属校验。
+ */
+async function listMyTerminalReports(event, payload) {
+  return terminalReports.listMyTerminalReports(event, payload)
+}
+
+/**
+ * 确认收到门店上报（患者端）
+ */
+async function confirmTerminalReport(event, payload) {
+  return terminalReports.confirmTerminalReport(event, payload)
 }
 
 /**
@@ -1479,8 +2091,11 @@ async function submitFeedback(event, payload) {
     scene: security.SCENES.COMMENT,
     openid,
   })
-  if (!sec.ok) {
+  if (!sec.ok && sec.status === security.STATUS.REJECT) {
     return fail(sec.message)
+  }
+  if (!sec.ok) {
+    await recordModerationUnavailable({ openid }, 'patient_feedback', content)
   }
 
   await db.collection('feedback').add({
@@ -1664,6 +2279,99 @@ async function getWeekly(event) {
     completionItems,
     peakSlot,
     summary,
+  }
+}
+
+/**
+ * 进步数据（内在驱动的核心接口）
+ *
+ * 给患者看的「我这段时间的变化」：
+ *   - severity   近 14 天 vs 前 14 天的症状改善（双窗口，数据不足不下结论）
+ *   - adherence  近 30 天护理依从性
+ *   - streak     连续记录天数 + 里程碑进度
+ *   - insight    一句话总结（只陈述事实，不夸大）
+ *
+ * 计算口径与医生端完全一致（共用 _shared/progress.js）——
+ * 医生看到的「症状改善」和患者看到的必须是同一个数字。
+ */
+async function getProgress(event, payload) {
+  const actor = await requirePatient(event)
+  const openid = actor.openid
+
+  const SYMPTOM_LABELS = {
+    dry: '干', gritty: '涩', foreign: '异物感', itchy: '痒',
+    burning: '灼烧', stinging: '刺痛', pain: '疼痛', red: '红', swollen: '肿',
+  }
+
+  const windowDays = 14
+  // 双窗口 = 前 28 天（后 14 天为「近」，前 14 天为「之前」）
+  const fromTs = new Date(`${progress.daysAgo(windowDays * 2 - 1)}T00:00:00`).getTime()
+  const toTs = new Date(`${progress.daysAgo(0)}T23:59:59`).getTime()
+
+  const [symRes, intRes, planRes] = await Promise.all([
+    db.collection('symptom_record')
+      .where({ _openid: openid, created_at: _.gte(fromTs).and(_.lte(toTs)) })
+      .limit(1000)
+      .get(),
+    db.collection('intervention_record')
+      .where({ _openid: openid, created_at: _.gte(fromTs).and(_.lte(toTs)) })
+      .limit(1000)
+      .get(),
+    db.collection('care_plan')
+      .where({ patient_id: (await ensureProfile(openid))._id, status: 'active' })
+      .limit(5)
+      .get(),
+  ])
+
+  const symptoms = symRes.data || []
+  const interventions = intRes.data || []
+
+  // 症状改善
+  const severity = progress.computeSeverityProgress(symptoms, SYMPTOM_LABELS, windowDays)
+
+  // 依从性（近 30 天，与医生端同口径）
+  const intByDate = new Map()
+  interventions.forEach((r) => {
+    const date = progress.toYmd(r.created_at)
+    if (!date) return
+    if (!intByDate.has(date)) intByDate.set(date, [])
+    intByDate.get(date).push(r)
+  })
+  const adherence = progress.buildInterventionAdherence(intByDate, planRes.data || [])
+
+  // 连续天数与里程碑
+  const streak = await calcStreak(openid)
+  const milestones = progress.computeMilestones(streak)
+  const milestone = progress.milestoneProgress(streak)
+
+  // 一句话总结
+  const insight = progress.buildProgressInsight({ severity, adherence, streak })
+
+  return {
+    windowDays,
+    severity: {
+      sufficient: severity.sufficient,
+      prevAvg: severity.prevAvg,
+      recentAvg: severity.recentAvg,
+      change: severity.change,
+      improved: severity.improved,
+      prevCount: severity.prevCount,
+      recentCount: severity.recentCount,
+      items: severity.items.slice(0, 5),
+    },
+    adherence: {
+      actual: adherence.actual,
+      planned: adherence.planned,
+      rate: Math.round(adherence.rate * 100) / 100,
+    },
+    streak,
+    milestones,
+    milestone: {
+      next: milestone.next,
+      progress: Math.round(milestone.progress * 100) / 100,
+      remaining: milestone.remaining,
+    },
+    insight,
   }
 }
 
@@ -1871,9 +2579,12 @@ const ACTIONS = {
   listDoctors,
   getCarePlan,
   getProductUsage,
+  listMyProductUsage,
   listThreads,
   getMessages,
   sendMessage,
+  startTerminalThread,
+  bindTerminalByScan,
   readThread,
   getSettings,
   saveSettings,
@@ -1882,14 +2593,27 @@ const ACTIONS = {
   // 检查报告（需求 10）
   uploadReport,
   listReports,
+  // 患者数据授权与处方（需求 13）：审批/撤销授权 + 上传处方
+  listMyAccessRequests,
+  decideAccessRequest,
+  revokeAccessGrant,
+  uploadPrescription,
+  listMyPrescriptions,
   getHeatmap,
   getTrend,
   getWeekly,
+  // 进步可见（内在驱动）
+  getProgress,
   listFeatureRequests,
   voteFeature,
   submitFeedback,
   // 开屏图文引导页（需求 13）
   getOnboardingSlides,
+  // 单条图文正文（阅读页）
+  getSlide,
+  // 终端上报（门店服务留痕）：患者端读 + 确认
+  listMyTerminalReports,
+  confirmTerminalReport,
   getHomeData,
   // 语音记录转文字（需求 8）
   consumeVoicePoints,

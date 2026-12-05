@@ -1,0 +1,140 @@
+/* ============================================================
+   图文详情页（干眼知识 / 功能说明）
+   ============================================================ */
+
+.knl {
+  min-height: 100vh;
+  background: var(--bg);
+  padding: 0;
+}
+
+.knl-loading {
+  padding: var(--s-9) 0;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+}
+
+.knl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  padding: var(--s-9) var(--s-6);
+}
+
+.knl-empty-title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.knl-empty-sub {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+.knl-back {
+  margin-top: var(--s-5);
+  min-width: 200rpx;
+}
+
+/* --- 头图区 --- */
+.knl-hero {
+  position: relative;
+  width: 100%;
+  height: 420rpx;
+  overflow: hidden;
+}
+
+.knl-hero-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.knl-hero-fallback {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.knl-hero-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 60%;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.4) 100%);
+}
+
+.knl-hero-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--s-6);
+  padding: 0 var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.knl-kind {
+  align-self: flex-start;
+  padding: 4rpx var(--s-3);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.knl-kind-text {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.knl-title {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+
+.knl-subtitle {
+  font-size: var(--fs-sm);
+  color: rgba(255, 255, 255, 0.88);
+  line-height: 1.5;
+}
+
+/* --- 正文 --- */
+.knl-body {
+  padding: var(--s-6) var(--s-6) var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+.knl-para {
+  font-size: var(--fs-base);
+  color: var(--ink-secondary);
+  line-height: 1.8;
+  display: block;
+}
+
+/* --- 底部免责 --- */
+.knl-footer-note {
+  margin: 0 var(--s-6) var(--s-8);
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--bg-tertiary);
+}
+
+.knl-footer-text {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  line-height: 1.6;
+}

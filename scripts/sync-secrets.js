@@ -19,15 +19,32 @@ const SECRETS_FILE = path.join(ROOT, '.secrets', 'env.json')
 const FUNCTIONS_DIR = path.join(ROOT, 'cloud', 'functions')
 
 /** 需要注入密钥的函数 */
-const TARGETS = ['patient', 'doctor', 'settleDayStatus', 'generateWeekly', 'ops']
+const TARGETS = [
+  'patient',
+  'doctor',
+  'api',
+  'settleDayStatus',
+  'generateWeekly',
+  'agent',
+  'ops',
+]
 
-/** 每个函数需要的变量 */
+/**
+ * 每个函数需要的变量
+ *
+ * INTERNAL_KEY：内部调用鉴权密钥（agent / settleDayStatus / generateWeekly 三个
+ * 无用户上下文的函数用它 + SOURCE 白名单放行；patient 侧也要带，因为要调 agent）。
+ */
 const VARS = {
-  patient: ['TOKEN_SECRET'],
+  patient: ['TOKEN_SECRET', 'INTERNAL_KEY'],
   doctor: ['TOKEN_SECRET'],
-  settleDayStatus: ['TOKEN_SECRET'],
-  generateWeekly: ['TOKEN_SECRET'],
-  ops: ['TOKEN_SECRET', 'OPS_KEY'],
+  api: ['TOKEN_SECRET'],
+  settleDayStatus: ['TOKEN_SECRET', 'INTERNAL_KEY'],
+  generateWeekly: ['TOKEN_SECRET', 'INTERNAL_KEY'],
+  agent: ['TOKEN_SECRET', 'INTERNAL_KEY'],
+  // ops 也要 INTERNAL_KEY：它是运维探针的发起方，
+  // 需要用真实内部调用路径（cloud.callFunction）验证 agent 的鉴权是否放行。
+  ops: ['TOKEN_SECRET', 'OPS_KEY', 'INTERNAL_KEY'],
 }
 
 function main() {

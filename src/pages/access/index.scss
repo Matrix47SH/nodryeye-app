@@ -1,0 +1,213 @@
+/* ============================================
+   Access - 患者数据授权管理页（需求 13）
+   待处理申请 / 有效授权 / 历史记录 三段
+   BEM 命名 · 使用项目 CSS 变量
+   ============================================ */
+
+.access {
+  min-height: 100vh;
+  padding: var(--s-4);
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom));
+  background: var(--bg-secondary);
+}
+
+/* --- 说明 --- */
+.access-intro {
+  background: var(--brand-soft);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-4);
+}
+
+.access-intro-text {
+  font-size: var(--fs-sm);
+  color: var(--moss-deep);
+  line-height: 1.7;
+}
+
+.access-loading {
+  padding: var(--s-6) 0;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: var(--fs-base);
+}
+
+/* --- 分段 --- */
+.access-section {
+  margin-bottom: var(--s-5);
+}
+
+.access-section-title {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: var(--s-3);
+}
+
+.access-empty {
+  padding: var(--s-5) 0;
+  text-align: center;
+  color: var(--ink-disabled);
+  font-size: var(--fs-sm);
+}
+
+/* --- 申请卡片 --- */
+.access-card {
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+}
+
+.access-card--history {
+  opacity: 0.85;
+}
+
+.access-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.access-card-name {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.access-role-tag {
+  flex-shrink: 0;
+  padding: 2rpx 16rpx;
+  border-radius: var(--r-pill);
+  background: var(--bg-secondary-muted);
+  font-size: var(--fs-xs);
+  color: var(--ink-secondary);
+}
+
+.access-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  margin-bottom: var(--s-3);
+}
+
+.access-meta-row {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+
+/* --- 授权期限选择 --- */
+.access-duration-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3);
+  background: var(--bg-secondary);
+  border-radius: var(--r-md);
+  margin-bottom: var(--s-3);
+}
+
+.access-duration-label {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+}
+
+.access-duration-value {
+  font-size: var(--fs-sm);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* --- 操作按钮 --- */
+.access-actions {
+  display: flex;
+  gap: var(--s-3);
+}
+
+.access-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76rpx;
+  border-radius: var(--r-md);
+  transition: background 0.15s;
+
+  &--approve {
+    background: var(--brand);
+
+    &:active {
+      background: var(--brand-active);
+    }
+  }
+
+  &--reject {
+    background: var(--bg);
+    border: 1rpx solid var(--line);
+
+    &:active {
+      background: var(--bg-secondary);
+    }
+  }
+
+  &--disabled {
+    opacity: 0.5;
+  }
+}
+
+.access-btn-text {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: #ffffff;
+
+  &--reject {
+    color: var(--ink-secondary);
+  }
+}
+
+/* --- 拒绝原因输入 --- */
+.access-reject-form {
+  margin-top: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.access-reject-input {
+  min-height: 80rpx;
+  padding: var(--s-3);
+  background: var(--bg-secondary);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+
+/* --- 状态徽标 --- */
+.access-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 2rpx 16rpx;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+
+  &--approved {
+    background: var(--brand-soft);
+    color: var(--moss-deep);
+  }
+
+  &--rejected,
+  &--revoked {
+    background: var(--orange-soft);
+    color: var(--orange-ink);
+  }
+
+  &--expired {
+    background: var(--bg-secondary-muted);
+    color: var(--ink-muted);
+  }
+}

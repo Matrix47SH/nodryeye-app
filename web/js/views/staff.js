@@ -1,7 +1,7 @@
 import { api, el, clear, showError } from '/lib/api.js'
 
 /**
- * Admin：员工 / 用户管理
+ * Admin：用户账号管理
  *
  * 账号列表（姓名 / 手机 / 角色 / 机构 / 状态），按角色筛选，支持启用 / 停用。
  */
@@ -44,8 +44,8 @@ export async function renderStaff(container) {
 
 function buildHead() {
   const head = el('header', 'page-head')
-  head.appendChild(el('span', 't-eyebrow', 'STAFF · 员工管理'))
-  head.appendChild(el('h1', 't-title page-title', '员工与用户账号'))
+  head.appendChild(el('span', 't-eyebrow', 'STAFF · 用户账号管理'))
+  head.appendChild(el('h1', 't-title page-title', '用户账号管理'))
   head.appendChild(el('p', 't-sub page-sub', '按角色筛选；停用后该账号立即无法登录'))
   return head
 }
@@ -166,7 +166,7 @@ function buildActions(s, tr) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 员工所属终端 / 负责区域维护（updateStaffScope）                        */
+/* 用户账号所属终端 / 负责区域维护（updateStaffScope）                    */
 /* ------------------------------------------------------------------ */
 
 /** 终端下拉选项（listTerminals，失败不重试，重新展开编辑行即可恢复） */

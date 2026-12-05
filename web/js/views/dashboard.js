@@ -53,7 +53,35 @@ function buildStatGrid(s) {
     stat('生效中方案', s.planCount, '份', '正在执行中的护理方案')
   )
 
+  // 今日打卡率（需求 12）：当天有打卡的患者 / 绑定患者
+  const checkin = s.todayCheckinRate || {}
+  grid.appendChild(
+    stat(
+      '今日打卡',
+      `${checkin.checkedIn ?? 0}/${checkin.total ?? 0}`,
+      '',
+      `${toPercent(checkin.rate)} · 今日有打卡记录的患者 / 绑定患者`
+    )
+  )
+
+  // 症状改善率（需求 12）：近 14 天平均严重度较前 14 天下降的患者占比
+  const improv = s.improvementRate || {}
+  grid.appendChild(
+    stat(
+      '症状改善',
+      `${improv.improved ?? 0}/${improv.evaluated ?? 0}`,
+      '',
+      `${toPercent(improv.rate)} · 近 14 天较前 14 天平均严重度下降（数据不足不计）`,
+      'stat--accent'
+    )
+  )
+
   return grid
+}
+
+/** 比率（0~1）→ 百分比文案 */
+function toPercent(rate) {
+  return `${Math.round((Number(rate) || 0) * 100)}%`
 }
 
 function stat(label, value, unit, hint, extraClass = '') {

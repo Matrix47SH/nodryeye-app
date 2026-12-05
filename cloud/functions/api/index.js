@@ -18,9 +18,18 @@
 const { respond, fail, parseBody, parseQuery, getPath, getMethod } = require('./_shared/db')
 const { ACTIONS } = require('./_shared/doctor-actions')
 const { ADMIN_ACTIONS } = require('./_shared/catalog-actions')
+const slideActions = require('./_shared/slides')
+const terminalReports = require('./_shared/terminal-reports')
+const { FILE_UPLOAD_ACTIONS } = require('./_shared/file-upload')
 
-/** 全部可调 action：员工端业务（含 Admin 运营管理） + Admin 审批 */
-const ALL_ACTIONS = { ...ACTIONS, ...ADMIN_ACTIONS }
+/** 全部可调 action：员工端业务（含 Admin 运营管理） + Admin 审批 + 开屏图文 + 分片上传 */
+const ALL_ACTIONS = {
+  ...ACTIONS,
+  ...ADMIN_ACTIONS,
+  ...slideActions.SLIDE_ACTIONS,
+  ...terminalReports,
+  ...FILE_UPLOAD_ACTIONS,
+}
 
 /* ------------------------------------------------------------------ */
 /* CORS                                                                */
@@ -128,6 +137,24 @@ const ROUTES = [
     action: 'replyMessage',
   },
   {
+    // 终端与患者建立会话（需求 3）
+    method: 'POST',
+    path: '/api/doctor/terminal-thread',
+    action: 'startTerminalThread',
+  },
+  {
+    // 经销商与患者建立会话（需求 11；action 内校验沟通权限已获患者批准）
+    method: 'POST',
+    path: '/api/doctor/distributor-thread',
+    action: 'startDistributorThread',
+  },
+  {
+    // 医生主动发起与患者的会话（action 内校验医患绑定关系）
+    method: 'POST',
+    path: '/api/doctor/doctor-thread',
+    action: 'startDoctorThread',
+  },
+  {
     method: 'POST',
     path: '/api/doctor/settlement',
     action: 'requestSettlement',
@@ -195,6 +222,17 @@ const ROUTES = [
     action: 'bindPatientTerminal',
   },
   {
+    // 终端扫码绑定：取 / 轮换 qr_token + 返回 mp 后台出码指引（action 内校验网点归属）
+    method: 'GET',
+    path: '/api/doctor/terminal-qrcode',
+    action: 'getTerminalQrcode',
+  },
+  {
+    method: 'POST',
+    path: '/api/doctor/terminal-qrcode',
+    action: 'getTerminalQrcode',
+  },
+  {
     method: 'GET',
     path: '/api/doctor/terminal-patients',
     action: 'getTerminalPatients',
@@ -203,6 +241,32 @@ const ROUTES = [
     method: 'GET',
     path: '/api/doctor/matching-graph',
     action: 'getMatchingGraph',
+  },
+
+  /* ---------------- 患者数据授权（需求 13） ---------------- */
+  {
+    // 终端 / 经销商 / 医生：向患者申请查看诊断报告与处方（申请人身份在 action 内解析）
+    method: 'POST',
+    path: '/api/doctor/patient-access',
+    action: 'requestPatientAccess',
+  },
+  {
+    // 经销商：申请派专人与患者沟通（沟通权限，患者批准后才可发起会话，需求 11）
+    method: 'POST',
+    path: '/api/doctor/communication-access',
+    action: 'requestCommunicationAccess',
+  },
+  {
+    // 患者处方（绑定医生直接可见；终端需患者授权，action 内按授权裁剪）
+    method: 'GET',
+    path: '/api/doctor/patients/:patientId/prescriptions',
+    action: 'listPrescriptions',
+  },
+  {
+    // 患者诊断报告（可见性口径同上，范围 medical_report）
+    method: 'GET',
+    path: '/api/doctor/patients/:patientId/reports',
+    action: 'listMedicalReports',
   },
 
   /* ---------------- Admin：干预项目审批 ---------------- */
@@ -254,6 +318,12 @@ const ROUTES = [
     path: '/api/admin/orgs',
     action: 'createOrg',
   },
+  {
+    // 机构 CRM 字段行内编辑
+    method: 'POST',
+    path: '/api/admin/orgs/:id',
+    action: 'updateOrg',
+  },
 
   /* ---------------- Admin：终端管理 ---------------- */
   {
@@ -265,6 +335,122 @@ const ROUTES = [
     method: 'POST',
     path: '/api/admin/terminals',
     action: 'createTerminal',
+  },
+  {
+    // 编辑终端（名称 / 地区 / 所属连锁）
+    method: 'POST',
+    path: '/api/admin/terminals/:id',
+    action: 'updateTerminal',
+  },
+  {
+    // 启用 / 停用终端
+    method: 'POST',
+    path: '/api/admin/terminals/:id/status',
+    action: 'updateTerminalStatus',
+  },
+
+  /* ---------------- Admin：反馈与需求墙 ---------------- */
+  {
+    method: 'GET',
+    path: '/api/admin/feedbacks',
+    action: 'listFeedbacks',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/feedbacks/:id',
+    action: 'updateFeedbackStatus',
+  },
+  {
+    method: 'GET',
+    path: '/api/admin/features',
+    action: 'listFeatures',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/features',
+    action: 'createFeature',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/features/:id',
+    action: 'updateFeatureStatus',
+  },
+
+  /* ---------------- Admin：开屏 Hero 图文 ---------------- */
+  {
+    method: 'GET',
+    path: '/api/admin/slides',
+    action: 'listSlides',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/slides',
+    action: 'createSlide',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/slides/:id',
+    action: 'updateSlide',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/slides/:id/status',
+    action: 'updateSlideStatus',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/slides/:id/delete',
+    action: 'deleteSlide',
+  },
+  {
+    // 排序：按传入 ids 顺序重排
+    // 路径刻意不写成 /api/admin/slides/reorder —— 那是 4 段，
+    // 会和 /api/admin/slides/:id（同样 4 段）抢匹配，先命中哪个看数组顺序。
+    method: 'POST',
+    path: '/api/admin/slides-order',
+    action: 'reorderSlides',
+  },
+
+  /* ---------------- 终端上报（门店服务留痕） ---------------- */
+  {
+    method: 'GET',
+    path: '/api/terminal/reports',
+    action: 'listTerminalReports',
+  },
+  {
+    method: 'POST',
+    path: '/api/terminal/reports',
+    action: 'createTerminalReport',
+  },
+  {
+    method: 'POST',
+    path: '/api/terminal/reports/:id',
+    action: 'updateTerminalReportStatus',
+  },
+
+  /* ---------------- 文件上传（网页端分片上传） ---------------- */
+  {
+    // 云开发 HTTP 网关请求体上限约 100KB，网页端直传图片走不通，
+    // 所以走「init → chunk* → complete」分片流程，见 _shared/file-upload.js
+    method: 'POST',
+    path: '/api/upload/init',
+    action: 'initUpload',
+  },
+  {
+    method: 'POST',
+    path: '/api/upload/chunk',
+    action: 'pushUploadChunk',
+  },
+  {
+    method: 'POST',
+    path: '/api/upload/complete',
+    action: 'completeUpload',
+  },
+  {
+    // cloud:// 文件 ID → 临时预览链接（列表缩略图 / 点开看图）
+    method: 'POST',
+    path: '/api/files/urls',
+    action: 'resolveFileUrls',
   },
 
   /* ---------------- Admin：产品管理 ---------------- */
@@ -287,6 +473,55 @@ const ROUTES = [
     method: 'POST',
     path: '/api/admin/products/:id/status',
     action: 'updateProductStatus',
+  },
+
+  /* ---------------- 干预项目目录（intervention_item） ---------------- */
+  {
+    method: 'GET',
+    path: '/api/doctor/intervention-items',
+    action: 'listInterventionItems',
+  },
+  {
+    method: 'POST',
+    path: '/api/doctor/intervention-items',
+    action: 'createInterventionItem',
+  },
+  {
+    // 干预项 ↔ 产品 关联
+    method: 'POST',
+    path: '/api/doctor/intervention-items/link-product',
+    action: 'linkProduct',
+  },
+  {
+    method: 'GET',
+    path: '/api/admin/intervention-items',
+    action: 'listInterventionItems',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/intervention-items',
+    action: 'createInterventionItem',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/intervention-items/link-product',
+    action: 'linkProduct',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/intervention-items/approve',
+    action: 'approveInterventionItem',
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/intervention-items/reject',
+    action: 'rejectInterventionItem',
+  },
+  {
+    // 干预分类字典（预置 4 类 + 自建分类），后台按中文标签展示分类
+    method: 'GET',
+    path: '/api/admin/intervention-categories',
+    action: 'listCategoriesForStaff',
   },
 ]
 

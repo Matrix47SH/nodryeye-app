@@ -35,6 +35,20 @@
       "memorySize": 256,
       "runtime": "Nodejs16.13",
       "description": "临时运维入口（发布前删除）"
+    },
+    {
+      "name": "api",
+      "timeout": 3,
+      "memorySize": 256,
+      "runtime": "Nodejs16.13",
+      "description": "网页端 HTTP 适配层（路由 + CORS + 限频）"
+    },
+    {
+      "name": "agent",
+      "timeout": 3,
+      "memorySize": 256,
+      "runtime": "Nodejs16.13",
+      "description": "AI Agent（仅内部调用）"
     }
   ]
 }

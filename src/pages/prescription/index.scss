@@ -1,0 +1,201 @@
+/* ============================================
+   Prescription - 我的用药记录页（需求 13）
+   上传图片 / 简单录入 / 用药记录列表
+   BEM 命名 · 使用项目 CSS 变量
+   ============================================ */
+
+.rx {
+  min-height: 100vh;
+  padding: var(--s-4);
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom));
+  background: var(--bg-secondary);
+}
+
+/* --- 说明 --- */
+.rx-intro {
+  background: var(--brand-soft);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-4);
+}
+
+.rx-intro-text {
+  font-size: var(--fs-sm);
+  color: var(--moss-deep);
+  line-height: 1.7;
+}
+
+/* --- 分段 --- */
+.rx-section {
+  margin-bottom: var(--s-5);
+}
+
+.rx-section-title {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: var(--s-3);
+}
+
+.rx-empty {
+  padding: var(--s-5) 0;
+  text-align: center;
+  color: var(--ink-disabled);
+  font-size: var(--fs-sm);
+}
+
+/* --- 上传入口 --- */
+.rx-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: 200rpx;
+  background: var(--bg);
+  border: 2rpx dashed var(--line);
+  border-radius: var(--r-lg);
+  transition: background 0.15s;
+
+  &:active {
+    background: var(--brand-soft);
+  }
+
+  &--disabled {
+    opacity: 0.5;
+  }
+}
+
+.rx-upload-icon {
+  font-size: 64rpx;
+}
+
+.rx-upload-text {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+/* --- 录入表单 --- */
+.rx-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+}
+
+.rx-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 88rpx;
+  border-bottom: 1rpx solid var(--line);
+
+  &--picker {
+    border-bottom: none;
+  }
+}
+
+.rx-field-label {
+  flex-shrink: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.rx-field-input {
+  flex: 1;
+  font-size: var(--fs-base);
+  color: var(--ink);
+  text-align: right;
+}
+
+.rx-field-value {
+  font-size: var(--fs-base);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.rx-save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  background: var(--brand);
+  border-radius: var(--r-md);
+  transition: background 0.15s;
+
+  &:active {
+    background: var(--brand-active);
+  }
+
+  &--disabled {
+    background: var(--line);
+
+    &:active {
+      background: var(--line);
+    }
+  }
+}
+
+.rx-save-text {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: #ffffff;
+}
+
+/* --- 用药记录卡片 --- */
+.rx-card {
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+  margin-bottom: var(--s-3);
+}
+
+.rx-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: 8rpx;
+}
+
+.rx-card-name {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.rx-card-meta {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+
+.rx-card-hint {
+  display: block;
+  margin-top: 8rpx;
+  font-size: var(--fs-xs);
+  color: var(--brand);
+}
+
+/* --- 状态徽标 --- */
+.rx-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 2rpx 16rpx;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+
+  &--expired {
+    background: var(--orange-soft);
+    color: var(--orange-ink);
+  }
+}

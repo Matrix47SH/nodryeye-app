@@ -20,6 +20,10 @@ const VALID_POINT_TYPES = POINT_TYPE_VALUES
  *
  * 补录按「每日参与」计一次，同一天重复补录不会重复计分。
  * 固定日期在重复运行时会失效，因此动态挑一个空闲日期。
+ *
+ * 注意：getPoints 只返回最近 50 条流水，这个测试账号的流水早就超过 50 条，
+ *   只看它挑日期会选到「其实已经记过」的日期 → 补录 earned=0，断言必挂。
+ *   所以下面直接查数据库拿全量已用日期。
  */
 function findFreeDate(usedDates) {
   const cursor = new Date()
@@ -33,6 +37,41 @@ function findFreeDate(usedDates) {
     cursor.setDate(cursor.getDate() - 1)
   }
   throw new Error('找不到可用的补录日期')
+}
+
+/**
+ * 从云数据库取该患者全部流水日期（不限条数）
+ *
+ * 用 tcb CLI 直查 points_log —— getPoints 只给最近 50 条，覆盖不全。
+ */
+function fetchAllUsedDates() {
+  const { execFileSync } = require('child_process')
+  const payload = JSON.stringify([
+    {
+      TableName: 'points_log',
+      CommandType: 'COMMAND',
+      Command: JSON.stringify({
+        find: 'points_log',
+        projection: { date: 1 },
+        limit: 2000,
+      }),
+    },
+  ])
+  const out = execFileSync(
+    'tcb',
+    ['db', 'nosql', 'execute', '-e', CLOUD_ENV_ID, '--command', payload, '--json'],
+    { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 }
+  )
+  const parsed = JSON.parse(out)
+  const groups = parsed?.data?.results || []
+  const dates = new Set()
+  for (const g of groups) {
+    if (!Array.isArray(g)) continue
+    for (const row of g) {
+      if (row && row.date) dates.add(row.date)
+    }
+  }
+  return dates
 }
 
 function callFn(mp, name, data) {
@@ -105,6 +144,16 @@ async function main() {
     check('submitRecord 成功', !!sd && typeof sd.earned === 'number', `earned=${sd?.earned}`)
     check('返回 streak', typeof sd?.streak === 'number', `streak=${sd?.streak}`)
     check('返回 balance', typeof sd?.balance === 'number', `balance=${sd?.balance}`)
+    check(
+      '返回 milestoneDays（数字，未达成时为 0）',
+      typeof sd?.milestoneDays === 'number',
+      `milestoneDays=${sd?.milestoneDays}`,
+    )
+    check(
+      'milestoneDays 只能是已定义的里程碑阈值',
+      [0, 1, 3, 7, 14, 30, 60, 100].includes(sd?.milestoneDays),
+      `实际=${sd?.milestoneDays}`,
+    )
 
     console.log('\n参数校验')
     const badSlot = await callFn(mp, 'patient', {
@@ -125,10 +174,10 @@ async function main() {
     console.log('\n补录日期')
     // 补录是幂等的：同一天重复补录不会重复计分。
     // 因此必须挑一个**还没有补录流水**的日期，否则重复运行时断言必然失败。
-    const logsBefore = await callFn(mp, 'patient', { action: 'getPoints' })
-    const usedDates = new Set((logsBefore.result.data.logs || []).map((l) => l.date))
+    // 注意 getPoints 只给最近 50 条，这里直查数据库拿全量。
+    const usedDates = fetchAllUsedDates()
     const backfillDate = findFreeDate(usedDates)
-    console.log(`    选用补录日期：${backfillDate}`)
+    console.log(`    选用补录日期：${backfillDate}（已用日期 ${usedDates.size} 个）`)
 
     const backfill = await callFn(mp, 'patient', {
       action: 'submitBackfill',

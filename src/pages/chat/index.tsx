@@ -12,7 +12,7 @@ import './index.scss'
 /** 消息项 */
 interface ChatMessage {
   id: string
-  fromRole: 'patient' | 'doctor' | 'agent'
+  fromRole: 'patient' | 'doctor' | 'terminal' | 'agent'
   content: string
   costPoints: number
   createdAt: number
@@ -32,8 +32,12 @@ export default function ChatPage() {
    *
    * 不能用 useEffect + setState：useDidShow 首次触发时 state 还是空串，
    * 会导致消息永远加载不出来（真实竞态缺陷）。
+   *
+   * threadId 可写：只带 doctorId 进入时是「发起新咨询」，
+   * 首次发送成功后服务端返回真实 threadId，要回写进去，
+   * 否则后续 getMessages / 结算确认都拿不到会话标识。
    */
-  const [threadId] = useState(() => {
+  const [threadId, setThreadId] = useState(() => {
     const params = (Taro.getCurrentInstance() as any)?.router?.params || {}
     return params.threadId || ''
   })
@@ -60,9 +64,20 @@ export default function ChatPage() {
   /** 需要滚动到的消息 id（发送后触发一次） */
   const scrollToId = useRef<string>('')
 
-  /** 加载消息 */
+  /**
+   * 加载消息
+   *
+   * 两种进入方式：
+   *   - 带 threadId：从已有会话进入，拉历史消息
+   *   - 只带 doctorId：新发起咨询，没有历史，直接进空态
+   */
   const loadMessages = useCallback(async () => {
-    if (!threadId) return
+    if (!threadId) {
+      // 新会话：没有历史消息，直接进输入态
+      setLoading(false)
+      setMessages([])
+      return
+    }
     setLoading(true)
     setError(null)
 
@@ -100,7 +115,7 @@ export default function ChatPage() {
   }, [threadId])
 
   useDidShow(() => {
-    if (threadId) loadMessages()
+    loadMessages()
   })
 
   /** 确认结算：服务费从余额扣除并划给医生 */
@@ -214,6 +229,13 @@ export default function ChatPage() {
       // 本地先插入，秒回体验；服务端数据随后由 loadMessages 校准
       const now = Date.now()
       const localId = `local_${now}`
+
+      // 新会话：把服务端返回的 threadId 回写，后续结算 / 历史消息才有会话标识
+      const newThreadId = res.data?.threadId
+      if (newThreadId && newThreadId !== threadId) {
+        setThreadId(newThreadId)
+      }
+
       setMessages((prev) => [
         ...prev,
         {
@@ -255,7 +277,7 @@ export default function ChatPage() {
     } finally {
       setSending(false)
     }
-  }, [input, sending, doctorId, costPoints])
+  }, [input, sending, doctorId, costPoints, threadId])
 
   /** 消息列表：每 5 条插一条时间分隔 */
   const renderMessages = () => {
@@ -305,8 +327,12 @@ export default function ChatPage() {
         <AsyncState error={error} onRetry={loadMessages} />
       ) : messages.length === 0 ? (
         <AsyncState
-          emptyText='还没有消息'
-          emptyHint='描述你的症状感受，DED 会给出护理建议'
+          emptyText={threadId ? '还没有消息' : '开始你的咨询'}
+          emptyHint={
+            threadId
+              ? '描述你的症状感受，DED 会给出护理建议'
+              : '描述你的症状感受、想问的问题，发送后眼科专家会收到'
+          }
         />
       ) : (
         <ScrollView

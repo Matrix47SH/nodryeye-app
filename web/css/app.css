@@ -178,6 +178,88 @@
   margin-top: var(--s-2);
 }
 
+/* --- 扫码绑定区块（终端出码引导） --- */
+.qrcode-card {
+  margin-bottom: var(--s-5);
+}
+
+.qrcode-head .t-sub {
+  margin-top: var(--s-2);
+  max-width: 640px;
+}
+
+.qrcode-body {
+  margin-top: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.qrcode-scene {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--bg-secondary);
+}
+
+.qrcode-scene-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.qrcode-scene-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+
+.qrcode-guide {
+  margin: 0;
+  padding-left: var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.qrcode-guide-item {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
+.qrcode-note {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.qrcode-fallback {
+  margin-top: var(--s-5);
+  padding-top: var(--s-5);
+  border-top: 1px dashed var(--line);
+}
+
+.qrcode-fallback-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-bottom: var(--s-2);
+}
+
+.qrcode-fallback-desc {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  line-height: 1.6;
+  margin-bottom: var(--s-4);
+}
+
 /* --- 指标卡 --- */
 .stat-grid {
   display: grid;
@@ -628,3 +710,344 @@
 .cat-dot--device { background: var(--intv-device); }
 .cat-dot--home { background: var(--intv-home); }
 .cat-dot--self { background: var(--intv-self); }
+
+/* 新建方案表单：一行一个护理项 */
+.plan-item-row {
+  display: grid;
+  grid-template-columns: 90px 1fr 1.2fr 78px 78px auto;
+  gap: var(--s-3);
+  align-items: center;
+  margin-bottom: var(--s-3);
+}
+
+.plan-item-row .field-input {
+  height: 34px;
+  font-size: var(--fs-sm);
+}
+
+.plan-item-row .btn {
+  height: 34px;
+  padding: 0 var(--s-4);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .plan-item-row {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: auto;
+  }
+  .plan-item-row .plan-item-instr {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ===========================================================
+   会话对话框
+   =========================================================== */
+
+/* 容器：卡片 + 固定高度，消息区内部滚动，输入栏常驻底部 */
+.chat {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  height: calc(100vh - var(--s-8) * 2 - 140px);
+  min-height: 420px;
+}
+
+/* 消息区（可滚动） */
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+/* 单条消息行 */
+.chat-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-row--mine {
+  align-items: flex-end;
+}
+
+.chat-row--other {
+  align-items: flex-start;
+}
+
+.chat-row--center {
+  align-items: center;
+}
+
+/* 气泡 */
+.bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 68%;
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-base);
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.bubble--mine {
+  background: var(--accent);
+  color: #FFFFFF;
+  border-bottom-right-radius: var(--r-sm);
+}
+
+.bubble--other {
+  background: var(--bg-tertiary);
+  color: var(--ink-secondary);
+  border-bottom-left-radius: var(--r-sm);
+}
+
+.bubble--agent {
+  background: var(--brand-soft);
+  color: var(--ink-secondary);
+  border-bottom-left-radius: var(--r-sm);
+  border-bottom-right-radius: var(--r-sm);
+  max-width: 82%;
+}
+
+.bubble-role {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.bubble-text {
+  white-space: pre-wrap;
+}
+
+.bubble-cost {
+  font-size: var(--fs-xs);
+  opacity: 0.8;
+}
+
+.bubble-time {
+  font-size: var(--fs-xs);
+  opacity: 0.6;
+  align-self: flex-end;
+}
+
+/* 底部输入栏 */
+.composer {
+  border-top: 1px solid var(--bg-tertiary);
+  padding: var(--s-4) var(--s-6) var(--s-5);
+  background: var(--bg-card);
+}
+
+.composer-notice {
+  margin-bottom: var(--s-4);
+}
+
+.composer-input-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-4);
+}
+
+.composer-input {
+  flex: 1;
+  min-height: 40px;
+  max-height: 140px;
+  padding: var(--s-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--bg-tertiary);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+  transition: border-color var(--press-duration) var(--press-ease),
+    background-color var(--press-duration) var(--press-ease);
+}
+
+.composer-input:focus {
+  border-color: var(--accent);
+  background: var(--bg-card);
+}
+
+.composer-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.composer-input[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.composer-send {
+  flex-shrink: 0;
+  height: 40px;
+}
+
+.composer-tip {
+  margin-top: var(--s-3);
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+/* ===========================================================
+   会话旁患者数据摘要（需求 12）
+   =========================================================== */
+
+/* 双栏：左消息流 + 右患者摘要；窄屏折叠到顶部 */
+.chat-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--s-6);
+  align-items: start;
+}
+
+.chat-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--s-5) var(--s-6);
+  max-height: calc(100vh - var(--s-8) * 2 - 140px);
+  overflow-y: auto;
+}
+
+.chat-summary-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding-bottom: var(--s-4);
+  border-bottom: 1px solid var(--bg-tertiary);
+}
+
+.chat-summary-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.chat-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-summary-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.chat-summary-value {
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.chat-summary .btn {
+  margin-top: var(--s-3);
+}
+
+@media (max-width: 1000px) {
+  .chat-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-summary {
+    order: -1;
+    max-height: none;
+  }
+}
+
+/* ===========================================================
+   患者档案补充区块（需求 12）
+   =========================================================== */
+
+/* 干预依从性逐日格子（与热力图格子同尺寸语言） */
+.adh-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: var(--s-5);
+}
+
+.adh-day {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--bg-tertiary);
+}
+
+.adh-day--done {
+  background: var(--accent);
+}
+
+/* 产品使用明细 */
+.usage-item {
+  padding: var(--s-4) 0;
+  border-bottom: 1px solid var(--bg-tertiary);
+}
+
+.usage-item:first-child {
+  padding-top: 0;
+}
+
+.usage-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.usage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.usage-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.usage-meta {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  margin-top: 3px;
+  line-height: 1.6;
+}
+
+/* 医疗凭证条目（用药记录 / 检查报告，仅元数据与图片链接） */
+.med-item {
+  padding: var(--s-3) 0;
+  border-bottom: 1px dashed var(--bg-tertiary);
+}
+
+.med-item:first-child {
+  padding-top: 0;
+}
+
+.med-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.med-file {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  word-break: break-all;
+}

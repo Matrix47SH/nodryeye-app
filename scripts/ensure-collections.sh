@@ -42,6 +42,11 @@ COLLECTIONS=(
   patient_terminal
   medical_report
   onboarding_slide
+  intervention_item
+  patient_access_grant
+  patient_prescription
+  terminal_report
+  upload_chunk
 )
 
 # 传入参数时只用这些

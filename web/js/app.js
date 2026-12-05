@@ -8,9 +8,14 @@ import { renderAdminOverview } from './views/admin-overview.js'
 import { renderStaff } from './views/staff.js'
 import { renderOrgs } from './views/orgs.js'
 import { renderProducts } from './views/products.js'
+import { renderInterventionItems } from './views/intervention-items.js'
 import { renderTerminals } from './views/terminals.js'
 import { renderDeoStats } from './views/deo-stats.js'
 import { renderTerminalStats } from './views/terminal-stats.js'
+import { renderTerminalPatients } from './views/terminal-patients.js'
+import { renderSlides } from './views/slides.js'
+import { renderFeedbacks } from './views/feedbacks.js'
+import { renderTerminalReports } from './views/terminal-reports.js'
 
 const content = document.getElementById('content')
 const navMenu = document.getElementById('navMenu')
@@ -46,15 +51,24 @@ const ROLE_VIEWS = {
     home: 'adminOverview',
     nav: [
       { view: 'adminOverview', icon: '◧', label: '运营概览' },
+      { view: 'slides', icon: '◐', label: '开屏图文' },
+      { view: 'feedbacks', icon: '✉', label: '反馈 · 需求墙' },
+      // 会话监管：全量医患 / 终端 / 经销商会话，运营可代回复（fromRole 记为 doctor）
+      { view: 'threads', icon: '☏', label: '会话监管', badgeId: 'threadBadge' },
       { view: 'approvals', icon: '✓', label: '项目审批' },
-      { view: 'staff', icon: '☰', label: '员工管理' },
+      { view: 'interventionItems', icon: '☷', label: '干预项目管理' },
+      { view: 'staff', icon: '☰', label: '用户账号管理' },
       { view: 'orgs', icon: '⌂', label: '机构管理' },
       { view: 'products', icon: '◈', label: '产品管理' },
       { view: 'terminals', icon: '▣', label: '终端管理' },
     ],
     routes: {
       adminOverview: renderAdminOverview,
+      slides: renderSlides,
+      feedbacks: renderFeedbacks,
+      threads: renderThreads,
       approvals: renderApprovals,
+      interventionItems: renderInterventionItems,
       staff: renderStaff,
       orgs: renderOrgs,
       products: renderProducts,
@@ -63,13 +77,30 @@ const ROLE_VIEWS = {
   },
   distributor: {
     home: 'deoStats',
-    nav: [{ view: 'deoStats', icon: '◧', label: '经销商统计' }],
-    routes: { deoStats: renderDeoStats },
+    nav: [
+      { view: 'deoStats', icon: '◧', label: '经销商统计' },
+      // 患者咨询（需求 11）：仅显示已获批沟通权限患者的经销商型会话
+      { view: 'threads', icon: '✉', label: '患者咨询', badgeId: 'threadBadge' },
+    ],
+    routes: { deoStats: renderDeoStats, threads: renderThreads },
   },
   terminal: {
     home: 'terminalStats',
-    nav: [{ view: 'terminalStats', icon: '◧', label: '终端统计' }],
-    routes: { terminalStats: renderTerminalStats },
+    nav: [
+      { view: 'terminalStats', icon: '◧', label: '终端统计' },
+      { view: 'terminalPatients', icon: '☰', label: '终端患者' },
+      { view: 'terminalReports', icon: '▤', label: '门店上报' },
+      { view: 'threads', icon: '✉', label: '患者咨询', badgeId: 'threadBadge' },
+    ],
+    // patientDetail：终端患者表昵称点进详情（热力图 / 干预默认可见，
+    // 检查报告与用药记录按患者授权展示，见 views/patient-detail.js）
+    routes: {
+      terminalStats: renderTerminalStats,
+      terminalPatients: renderTerminalPatients,
+      terminalReports: renderTerminalReports,
+      threads: renderThreads,
+      patientDetail: renderPatientDetail,
+    },
   },
 }
 

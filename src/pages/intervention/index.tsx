@@ -21,6 +21,37 @@ const CUSTOM_ITEMS_KEY = 'custom_intervention_items'
 interface CustomItem {
   name: string
   category: InterventionCategory
+  /** 云端目录 ID：本地新建的项目提交后回填，下次打卡可直接带上 */
+  item_id?: string | null
+  /** 关联产品 ID（该干预由某产品实现时非空） */
+  product_id?: string | null
+}
+
+/**
+ * 云端干预目录条目（patient.listItems 返回）
+ *
+ * item_id 让打卡能精确定位干预项；
+ * product_id 非空表示该干预由某产品实现，打卡后自动写复购记录。
+ */
+interface CatalogItem {
+  name: string
+  category: string
+  item_id?: string | null
+  product_id?: string | null
+  product_name?: string
+  custom?: boolean
+}
+
+/**
+ * 打卡用的干预条目（合并云端目录与本地清单后的结果）
+ */
+interface InterventionEntry {
+  name: string
+  category: string
+  item_id: string | null
+  product_id: string | null
+  product_name: string
+  custom: boolean
 }
 
 const CATEGORY_COLOR: Record<InterventionCategory, string> = {
@@ -49,6 +80,29 @@ function saveCustomItems(items: CustomItem[]) {
   Taro.setStorageSync(CUSTOM_ITEMS_KEY, JSON.stringify(items))
 }
 
+/**
+ * 拉云端干预目录（patient.listItems）
+ *
+ * 失败时静默降级：返回 null，调用方保留本地 PRESET_ITEMS 兜底，
+ * 不打断打卡流程（网络问题不该让患者没法记录）。
+ */
+async function fetchCatalog(): Promise<CatalogItem[] | null> {
+  try {
+    const res = (await callCloud('patient', {
+      action: 'listItems',
+      payload: {},
+    })) as { ok: boolean; message?: string; data?: { items?: CatalogItem[] } }
+
+    if (!res || !res.ok) return null
+    const items = res.data?.items
+    if (!Array.isArray(items) || items.length === 0) return null
+    return items
+  } catch {
+    // 静默失败：离线 / 云函数异常都走本地兜底
+    return null
+  }
+}
+
 export default function InterventionPage() {
   const fontScaleClass = useFontScaleClass()
   const [slot, setSlot] = useState<Slot>(1)
@@ -59,6 +113,7 @@ export default function InterventionPage() {
   const [durationMin, setDurationMin] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
   const [customItems, setCustomItems] = useState<CustomItem[]>([])
+  const [catalog, setCatalog] = useState<CatalogItem[] | null>(null)
   const [showCustomDialog, setShowCustomDialog] = useState(false)
   const [customName, setCustomName] = useState('')
   const [customCategory, setCustomCategory] = useState<string>('')       // 选中的类别 key，空 = 新建分类
@@ -68,6 +123,7 @@ export default function InterventionPage() {
   const [earnedPoints, setEarnedPoints] = useState(0)
   const [streak, setStreak] = useState(0)
   const [submittedAt, setSubmittedAt] = useState(0)
+  const [milestoneDays, setMilestoneDays] = useState(0)
 
   useEffect(() => {
     let wakeTime: string | null = null
@@ -82,15 +138,76 @@ export default function InterventionPage() {
     setSlot(currentSlot)
     setSlotLabel(getSlotLabel(currentSlot))
     setCustomItems(loadCustomItems())
+
+    // 拉云端目录（拿到 item_id / product_id）；失败静默降级到本地清单
+    fetchCatalog().then((items) => {
+      if (items) setCatalog(items)
+    })
   }, [])
 
-  const currentItems = useMemo(() => {
-    const preset = PRESET_ITEMS.filter((p) => p.category === activeCategory)
-    const custom = customItems.filter((c) => c.category === activeCategory)
-    const presetNames = new Set(preset.map((p) => p.name))
-    const uniqueCustom = custom.filter((c) => !presetNames.has(c.name))
-    return [...preset, ...uniqueCustom]
-  }, [activeCategory, customItems])
+  /**
+   * 当前分类下的可选项目
+   *
+   * 优先用云端目录（带 item_id / product_id）；
+   * 云端目录没拉到（离线 / 请求失败）时退回本地 PRESET_ITEMS + 本地自定义项。
+   *
+   * 去重键：name + category（与服务端 loadMergedItems 同口径）。
+   */
+  const currentItems = useMemo<InterventionEntry[]>(() => {
+    // 本地兜底清单：预置 13 项 + 本地自定义项
+    const localList: InterventionEntry[] = [
+      ...PRESET_ITEMS.map((p) => ({
+        name: p.name,
+        category: p.category as string,
+        item_id: null,
+        product_id: null,
+        product_name: '',
+        custom: false,
+      })),
+      ...customItems.map((c) => ({
+        name: c.name,
+        category: c.category as string,
+        item_id: c.item_id || null,
+        product_id: c.product_id || null,
+        product_name: '',
+        custom: true,
+      })),
+    ]
+
+    // 云端目录按当前分类过滤
+    const remoteList: InterventionEntry[] = (catalog || [])
+      .filter((c) => c.category === activeCategory)
+      .map((c) => ({
+        name: c.name,
+        category: c.category,
+        item_id: c.item_id || null,
+        product_id: c.product_id || null,
+        product_name: c.product_name || '',
+        custom: !!c.custom,
+      }))
+
+    const merged: InterventionEntry[] = []
+    const seen = new Set<string>()
+
+    // 云端优先
+    remoteList.forEach((item) => {
+      const key = `${item.name}||${item.category}`
+      if (seen.has(key)) return
+      seen.add(key)
+      merged.push(item)
+    })
+
+    // 本地补齐（云端没有的项）
+    localList.forEach((item) => {
+      if (item.category !== activeCategory) return
+      const key = `${item.name}||${item.category}`
+      if (seen.has(key)) return
+      seen.add(key)
+      merged.push(item)
+    })
+
+    return merged
+  }, [activeCategory, customItems, catalog])
 
   const handleCategoryChange = useCallback((cat: InterventionCategory) => {
     setActiveCategory(cat)
@@ -149,7 +266,7 @@ export default function InterventionPage() {
           category_key: isNewCategory ? undefined : customCategory,
           new_category_label: isNewCategory ? label : undefined,
         },
-      })) as { ok: boolean; message?: string; data?: { category?: string } }
+      })) as { ok: boolean; message?: string; data?: { category?: string; id?: string } }
 
       if (!res || !res.ok) {
         Taro.showToast({ title: res?.message || '添加失败', icon: 'none' })
@@ -157,8 +274,11 @@ export default function InterventionPage() {
       }
 
       const catKey = res.data?.category || customCategory
-      // 本地缓存一份作离线兜底
-      const updated = [...customItems, { name, category: catKey } as CustomItem]
+      // 本地缓存一份作离线兜底（同时记下云端 id，下次打卡可直接带上 item_id）
+      const updated = [
+        ...customItems,
+        { name, category: catKey, item_id: res.data?.id || null } as CustomItem,
+      ]
       setCustomItems(updated)
       saveCustomItems(updated)
 
@@ -177,7 +297,8 @@ export default function InterventionPage() {
     if (!selectedItem || submitting) return
     setSubmitting(true)
 
-    const isCustom = !PRESET_ITEMS.some((p) => p.category === activeCategory && p.name === selectedItem)
+    const entry = currentItems.find((i) => i.name === selectedItem)
+    const isCustom = entry ? entry.custom : !PRESET_ITEMS.some((p) => p.category === activeCategory && p.name === selectedItem)
     const duration = durationMin ? parseInt(durationMin, 10) : null
 
     try {
@@ -191,6 +312,10 @@ export default function InterventionPage() {
             {
               category: activeCategory,
               item_name: selectedItem,
+              // item_id 让服务端精确定位干预项（无 item_id 时按 name+category 兜底匹配）
+              item_id: entry?.item_id || null,
+              // product_id 非空 → 服务端写 patient_product_usage，复购链路才有数据
+              product_id: entry?.product_id || null,
               custom: isCustom,
               count,
               duration_min: duration,
@@ -202,7 +327,7 @@ export default function InterventionPage() {
       })) as {
         ok: boolean
         message?: string
-        data?: { earned: number; balance: number; todayPoints: number; streak: number }
+        data?: { earned: number; balance: number; todayPoints: number; streak: number; milestoneDays?: number }
       }
 
       if (!res || !res.ok) {
@@ -210,9 +335,10 @@ export default function InterventionPage() {
         return
       }
 
-      const { earned = 0, todayPoints = 0, streak: newStreak = 0 } = res.data || {}
+      const { earned = 0, todayPoints = 0, streak: newStreak = 0, milestoneDays: msDays = 0 } = res.data || {}
       setEarnedPoints(earned)
       setStreak(newStreak)
+      setMilestoneDays(msDays)
       setSubmittedAt(Date.now())
       if (earned > 0) {
         setTodayPoints(todayPoints)
@@ -233,6 +359,7 @@ export default function InterventionPage() {
     setShowDone(false)
     setEarnedPoints(0)
     setStreak(0)
+    setMilestoneDays(0)
   }
 
   const hasSelection = selectedItem !== null
@@ -248,6 +375,7 @@ export default function InterventionPage() {
             streak={streak}
             severity={3}
             trigger={submittedAt}
+            milestoneDays={milestoneDays}
           />
 
           <Text className='t-eyebrow'>RECORDED · {slotLabel}</Text>
@@ -351,12 +479,23 @@ export default function InterventionPage() {
                 onClick={() => handleSelectItem(item.name)}
                 style={isActive ? { background: activeColor, borderColor: activeColor } : {}}
               >
-                <Text
-                  className='iv-cell-text'
-                  style={isActive ? { color: '#FFFFFF' } : {}}
-                >
-                  {item.name}
-                </Text>
+                <View className='iv-cell-main'>
+                  <Text
+                    className='iv-cell-text'
+                    style={isActive ? { color: '#FFFFFF' } : {}}
+                  >
+                    {item.name}
+                  </Text>
+                  {/* 该干预由某产品实现时，在项目名后显示商品名小标记 */}
+                  {item.product_name && (
+                    <Text
+                      className='iv-cell-badge'
+                      style={isActive ? { color: '#FFFFFF', borderColor: '#FFFFFF' } : {}}
+                    >
+                      {item.product_name}
+                    </Text>
+                  )}
+                </View>
                 <View className={`iv-cell-mark ${isActive ? 'iv-cell-mark--on' : ''}`}>
                   {isActive && <Text className='iv-cell-mark-tick'>✓</Text>}
                 </View>

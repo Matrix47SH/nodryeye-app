@@ -8,11 +8,18 @@ import './index.scss'
 /**
  * 语音记录转文字（需求 8）
  *
- * 流程：扣积分 → 录音 → 识别转写 → 结果交给上层填入文本框（可编辑）
+ * 流程：扣积分 → 录音（插件边录边识）→ 转写结果交给上层填入文本框（可编辑）
  * 转写失败原路退还积分。
  *
- * 识别依赖「微信同声传译」插件。插件未添加或不可用时降级为提示，
+ * 识别依赖「微信同声传译」插件（WechatSI）。插件未添加或不可用时降级为提示，
  * 不影响其余打卡流程。
+ *
+ * 为什么用「同声传译」而不是别的方式：
+ *   它是微信官方唯一开放的「小程序内实时语音识别」插件 ——
+ *   拿不到 AppSecret 就调不了云端 getwxacodeunlimit / ASR 那类需要凭据的接口，
+ *   而插件是纯前端调用、额度由微信给（语音输入 250 条/分钟、3 万条/天）。
+ *   插件名里的「同声传译」是它的产品名（语音输入 + 文本翻译 + 语音合成三合一），
+ *   我们只用它的「语音输入」能力。
  */
 
 interface Props {
@@ -37,7 +44,8 @@ function getSIPlugin(): any {
 export default function VoiceInput({ onText }: Props) {
   const [status, setStatus] = useState<Status>('idle')
   const [hint, setHint] = useState('')
-  const recorderRef = useRef<any>(null)
+  /** 插件的识别管理器（自己负责录音，stop() 结束） */
+  const managerRef = useRef<any>(null)
   const refIdRef = useRef<string>('')
 
   const isBusy = status === 'arming' || status === 'recording' || status === 'busy'
@@ -91,59 +99,49 @@ export default function VoiceInput({ onText }: Props) {
       return
     }
 
-    // 2. 开始录音
+    // 2. 开始录音 + 实时识别
+    //    插件的识别管理器自己负责录音（不接受外部音频文件），
+    //    识别结果在 onStop 的 result 字段。
     try {
-      const recorder = Taro.getRecorderManager()
-      recorderRef.current = recorder
-
-      recorder.onStop(async (res: any) => {
-        await transcribe(plugin, res && res.tempFilePath)
-      })
-      recorder.onError(() => {
-        setStatus('idle')
-        setHint('')
-        refundPoint(refIdRef.current)
-        Taro.showToast({ title: '录音失败，请重试', icon: 'none' })
-      })
-
-      recorder.start({ duration: 60000, sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
-      setStatus('recording')
-      setHint('正在录音…点击按钮结束')
+      await transcribe(plugin)
     } catch {
-      setStatus('idle')
-      setHint('')
-      refundPoint(refIdRef.current)
-      Taro.showToast({ title: '无法启动录音，请检查麦克风权限', icon: 'none' })
+      // transcribe 内部已处理退积分与状态复位
     }
   }
 
-  /** 识别转写 */
-  async function transcribe(plugin: any, tempFilePath: string) {
+  /**
+   * 识别转写
+   *
+   * 插件用法（以微信官方文档为准）：
+   *   - `getRecordRecognitionManager()` 拿到的管理器**自己负责录音**，
+   *     不接受外部传入的音频文件 —— start() 只吃 { duration, lang }。
+   *   - 识别结果在 `onStop` 回调的 `result` 字段（完整文本），
+   *     `tempFilePath` 是录音文件地址。
+   *   - 没有 onRecognize 事件。
+   *
+   * 所以这里不用 wx.getRecorderManager 单独录音再转写，
+   * 而是直接让插件边录边识 —— 录完由用户点「结束录音」触发 onStop。
+   */
+  async function transcribe(plugin: any) {
     setStatus('busy')
-    setHint('正在转成文字…')
-
-    if (!tempFilePath) {
-      await refundPoint(refIdRef.current)
-      setStatus('idle')
-      setHint('')
-      return
-    }
+    setHint('正在准备识别…')
 
     try {
-      // 微信同声传译：识别管理器（API 以插件文档为准，不可用时走降级）
       const manager = plugin.getRecordRecognitionManager ? plugin.getRecordRecognitionManager() : null
       if (!manager) throw new Error('插件不支持语音识别')
+      managerRef.current = manager
 
       const text: string = await new Promise((resolve, reject) => {
-        manager.onRecognize = (res: any) => {
-          if (res && res.result) resolve(String(res.result))
+        manager.onStart = () => {
+          setStatus('recording')
+          setHint('正在录音…点击按钮结束')
         }
         manager.onStop = (res: any) => {
           if (res && res.result) resolve(String(res.result))
           else reject(new Error('未识别到内容'))
         }
         manager.onError = (err: any) => reject(err || new Error('识别失败'))
-        manager.start({ lang: 'zh_CN', filePath: tempFilePath })
+        manager.start({ duration: 60000, lang: 'zh_CN' })
       })
 
       const clean = String(text || '').trim()
@@ -163,8 +161,9 @@ export default function VoiceInput({ onText }: Props) {
 
   function toggle() {
     if (isBusy) {
-      if (status === 'recording' && recorderRef.current) {
-        recorderRef.current.stop()
+      if (status === 'recording' && managerRef.current) {
+        // 插件的识别管理器自己录，结束时调 stop() 触发 onStop 拿识别结果
+        managerRef.current.stop()
       }
       return
     }

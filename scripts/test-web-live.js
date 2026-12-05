@@ -129,9 +129,10 @@ const webServer = http.createServer(async (req, res) => {
   }
 
   // 静态文件
-  let filePath = path.join(WEB_DIR, url.pathname === '/' ? '/index.html' : url.pathname)
+  // 工作台外壳是 app.html（index.html 是官网落地页，在 web/landing/）
+  let filePath = path.join(WEB_DIR, url.pathname === '/' ? '/app.html' : url.pathname)
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    filePath = path.join(WEB_DIR, 'index.html') // SPA 回退
+    filePath = path.join(WEB_DIR, 'app.html') // SPA 回退
   }
   const ext = path.extname(filePath)
   res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' })
@@ -156,7 +157,7 @@ async function main() {
   try {
     /* ---------- 静态资源 ---------- */
     console.log('[1] 静态资源可访问')
-    for (const p of ['/', '/login.html', '/lib/api.js', '/lib/theme.css', '/css/app.css', '/js/app.js']) {
+    for (const p of ['/', '/app.html', '/login.html', '/lib/api.js', '/lib/theme.css', '/css/app.css', '/js/app.js']) {
       const res = await fetch(`${BASE}${p}`)
       check(`GET ${p} → 200`, res.status === 200, `实际 ${res.status}`)
     }

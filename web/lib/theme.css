@@ -278,6 +278,19 @@ a {
   color: #D70015;
 }
 
+.tag--warn {
+  background: rgba(255, 149, 0, 0.12);
+  color: #A85C00;
+}
+
+/* --- 反馈内容列（长文本不撑破表格） --- */
+.fb-content {
+  max-width: 320px;
+  line-height: 1.5;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
 /* --- 表单 --- */
 .field {
   margin-bottom: var(--s-5);
@@ -418,4 +431,61 @@ a {
 
 .notice--danger {
   background: rgba(255, 59, 48, 0.08);
+}
+
+.notice--success {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* --- 开屏图文：列表里的缩略预览 --- */
+.slide-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+
+/* 无图时用主题渐变占位，与小程序端开屏观感一致 */
+.slide-thumb {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 72px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--bg-tertiary);
+}
+
+.slide-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.slide-title-text {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* --- 下拉选择 --- */
+select.field-input {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: var(--s-8);
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%),
+    linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 17px, calc(100% - 11px) 17px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* --- 多行输入 --- */
+textarea.field-input {
+  height: auto;
+  min-height: 96px;
+  padding: var(--s-4);
+  line-height: 1.6;
+  resize: vertical;
 }

@@ -251,6 +251,202 @@
 }
 
 /* ============================================================
+   我的进步（内在驱动：让坚持的改变看得见）
+   ============================================================ */
+.idx-progress {
+  padding: var(--s-5);
+  margin-bottom: var(--s-3);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+  border-left: 6rpx solid var(--brand);
+}
+
+/* 语气变体：向好 / 反复 / 平稳 / 待积累 */
+.idx-progress--up {
+  border-left-color: var(--success);
+  background: linear-gradient(180deg, var(--success-soft) 0%, var(--bg-card) 60%);
+}
+
+.idx-progress--down {
+  border-left-color: var(--warning);
+  background: linear-gradient(180deg, var(--warning-soft) 0%, var(--bg-card) 60%);
+}
+
+.idx-progress--flat {
+  border-left-color: var(--info);
+}
+
+.idx-progress--pending {
+  border-left-color: var(--brand-soft-strong);
+}
+
+.idx-progress-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  margin-bottom: var(--s-4);
+}
+
+.idx-progress-eyebrow {
+  font-size: 18rpx;
+  font-weight: 700;
+  color: var(--ink-faint);
+  letter-spacing: 0.08em;
+}
+
+.idx-progress-headline {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.idx-progress-detail {
+  font-size: 24rpx;
+  color: var(--ink-muted);
+  line-height: 1.55;
+}
+
+/* 前后对比 */
+.idx-progress-compare {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-top: 1rpx solid rgba(60, 60, 67, 0.06);
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.06);
+  margin-bottom: var(--s-3);
+}
+
+.idx-progress-compare-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+  min-width: 96rpx;
+}
+
+.idx-progress-compare-label {
+  font-size: 20rpx;
+  color: var(--ink-faint);
+}
+
+.idx-progress-compare-value {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: var(--ink-muted);
+  font-feature-settings: 'tnum';
+}
+
+.idx-progress-compare-value--now {
+  color: var(--ink);
+}
+
+.idx-progress-compare-arrow {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink-faint);
+}
+
+.idx-progress-compare-tag {
+  margin-left: auto;
+  padding: 6rpx 16rpx;
+  border-radius: var(--r-pill);
+  background: var(--brand-soft);
+}
+
+.idx-progress-compare-tag-text {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+/* 指标行 */
+.idx-progress-metrics {
+  display: flex;
+  gap: var(--s-5);
+  margin-bottom: var(--s-3);
+}
+
+.idx-progress-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+  flex: 1;
+}
+
+.idx-progress-metric-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--ink);
+  font-feature-settings: 'tnum';
+}
+
+.idx-progress-metric-label {
+  font-size: 20rpx;
+  color: var(--ink-muted);
+}
+
+/* 里程碑进度 */
+.idx-progress-milestone {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.idx-progress-milestone-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.idx-progress-milestone-title {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.idx-progress-milestone-remain {
+  font-size: 20rpx;
+  color: var(--ink-muted);
+}
+
+.idx-progress-bar {
+  height: 12rpx;
+  border-radius: var(--r-pill);
+  background: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.idx-progress-bar-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--brand-gradient);
+  transition: width var(--press-duration) var(--press-ease);
+}
+
+/* 已达成徽章 */
+.idx-progress-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: var(--s-3);
+}
+
+.idx-progress-badge {
+  padding: 4rpx 14rpx;
+  border-radius: var(--r-pill);
+  background: var(--brand-soft);
+}
+
+.idx-progress-badge-text {
+  font-size: 19rpx;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+/* ============================================================
    和上次一样
    ============================================================ */
 .idx-reuse {

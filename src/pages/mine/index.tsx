@@ -31,6 +31,17 @@ interface ReportItem {
   created_at: number
 }
 
+/** 门店上报项（terminal_report 集合） */
+interface TerminalReportItem {
+  id: string
+  file_id: string
+  name: string
+  type: string
+  note: string
+  status: 'pending' | 'confirmed' | 'archived'
+  created_at: number
+}
+
 /** 时间戳 → M月D日 HH:mm */
 function formatReportTime(ts: number): string {
   const d = new Date(ts)
@@ -54,6 +65,12 @@ export default function MinePage() {
   const [uploading, setUploading] = useState(false)
   const [reports, setReports] = useState<ReportItem[]>([])
   const [showReports, setShowReports] = useState(false)
+  /** 门店上报（门店交给我的服务记录） */
+  const [terminalReports, setTerminalReports] = useState<TerminalReportItem[]>([])
+  const [showTerminalReports, setShowTerminalReports] = useState(false)
+  const [bindCode, setBindCode] = useState('')
+  const [doctorBound, setDoctorBound] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   /** 加载积分 */
   const loadPoints = useCallback(() => {
@@ -82,11 +99,98 @@ export default function MinePage() {
     }
   }, [])
 
+  /** 加载门店上报（门店交给我的服务记录） */
+  const loadTerminalReports = useCallback(async () => {
+    try {
+      const res = (await callCloud('patient', { action: 'listMyTerminalReports' })) as {
+        ok: boolean
+        message?: string
+        data?: { reports: TerminalReportItem[] }
+      }
+      if (res && res.ok) {
+        setTerminalReports(res.data?.reports || [])
+      } else {
+        console.error('加载门店上报失败', res?.message)
+      }
+    } catch (err) {
+      console.error('加载门店上报失败', err)
+    }
+  }, [])
+
+  /** 确认收到门店上报 */
+  const handleConfirmTerminalReport = useCallback(
+    async (report: TerminalReportItem) => {
+      try {
+        const res = (await callCloud('patient', {
+          action: 'confirmTerminalReport',
+          payload: { id: report.id },
+        })) as { ok: boolean; message?: string }
+        if (!res || !res.ok) {
+          Taro.showToast({ title: res?.message || '确认失败', icon: 'none' })
+          return
+        }
+        Taro.showToast({ title: '已确认收到', icon: 'success' })
+        loadTerminalReports()
+      } catch (err) {
+        Taro.showToast({ title: '确认失败，请重试', icon: 'none' })
+      }
+    },
+    [loadTerminalReports],
+  )
+
+  /** 预览门店上报文件 */
+  const previewTerminalReport = useCallback(async (report: TerminalReportItem) => {
+    try {
+      const res = await Taro.cloud.getTempFileURL({ fileList: [report.file_id] })
+      const url = res.fileList && res.fileList[0] && res.fileList[0].tempFileURL
+      if (!url) {
+        Taro.showToast({ title: '预览失败', icon: 'none' })
+        return
+      }
+      await Taro.previewImage({ urls: [url] })
+    } catch (err) {
+      Taro.showToast({ title: '预览失败', icon: 'none' })
+    }
+  }, [])
+
+  /** 加载绑定码（给 DED / 药店出示以建立服务关系） */
+  const loadBindCode = useCallback(async () => {
+    try {
+      const res = (await callCloud('patient', { action: 'getBindCode' })) as {
+        ok: boolean
+        message?: string
+        data?: { userCode?: string; doctorId?: string | null }
+      }
+      if (res && res.ok) {
+        setBindCode(res.data?.userCode || '')
+        setDoctorBound(!!res.data?.doctorId)
+      } else {
+        console.error('加载绑定码失败', res?.message)
+      }
+    } catch (err) {
+      console.error('加载绑定码失败', err)
+    }
+  }, [])
+
+  /** 复制绑定码 */
+  const handleCopyBindCode = useCallback(async () => {
+    if (!bindCode) return
+    try {
+      await Taro.setClipboardData({ data: bindCode })
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch (err) {
+      Taro.showToast({ title: '复制失败，请手动记录', icon: 'none' })
+    }
+  }, [bindCode])
+
   /** 页面显示时刷新 */
   useDidShow(() => {
     loadFromCloud()
     loadPoints()
     loadReports()
+    loadTerminalReports()
+    loadBindCode()
   })
 
   /** 切换大字模式 */
@@ -295,6 +399,16 @@ export default function MinePage() {
     Taro.navigateTo({ url: '/pages/message/index' })
   }, [])
 
+  /** 跳转数据授权管理（需求 13：谁能看你的检查报告 / 用药记录） */
+  const goAccess = useCallback(() => {
+    Taro.navigateTo({ url: '/pages/access/index' })
+  }, [])
+
+  /** 跳转我的用药记录（需求 13：上传与管理当前用药记录） */
+  const goPrescription = useCallback(() => {
+    Taro.navigateTo({ url: '/pages/prescription/index' })
+  }, [])
+
   if (settingsLoading && !settings) return null
 
   const reminderIndex = findTimeIndex(settings.reminder_time || DEFAULT_REMINDER_TIME)
@@ -331,6 +445,29 @@ export default function MinePage() {
           <View className='mine-row-right'>
             <Text className='mine-row-arrow'>›</Text>
           </View>
+        </View>
+      </View>
+
+      {/* 绑定码：给 DED / 药店出示，建立医患关系 */}
+      <View className='mine-section'>
+        <View className='mine-bind'>
+          <View className='mine-bind-head'>
+            <Text className='mine-bind-label'>我的绑定码</Text>
+            {doctorBound && <Text className='mine-bind-count'>已有 DED 关系</Text>}
+          </View>
+
+          <View
+            className='mine-bind-code'
+            onClick={handleCopyBindCode}
+          >
+            <Text className='mine-bind-code-text'>{bindCode || '------'}</Text>
+            <Text className='mine-bind-copy'>{copied ? '已复制' : '复制'}</Text>
+          </View>
+
+          <Text className='mine-bind-hint'>
+            出示给眼科专家或药店药师，由对方输入此码建立服务关系。
+            绑定码不公开，请勿随意转发。
+          </Text>
         </View>
       </View>
 
@@ -400,6 +537,34 @@ export default function MinePage() {
       {/* 数据管理 */}
       <View className='mine-section'>
         <Text className='mine-section-title'>数据管理</Text>
+
+        {/* 我的授权（需求 13） */}
+        <View className='mine-row' onClick={goAccess}>
+          <View className='mine-row-left'>
+            <Text className='mine-row-icon'>🔐</Text>
+            <View className='mine-row-text'>
+              <Text className='mine-row-title'>我的授权</Text>
+              <Text className='mine-row-desc'>管理谁能查看你的检查报告与用药记录</Text>
+            </View>
+          </View>
+          <View className='mine-row-right'>
+            <Text className='mine-row-arrow'>›</Text>
+          </View>
+        </View>
+
+        {/* 我的用药记录（需求 13） */}
+        <View className='mine-row' onClick={goPrescription}>
+          <View className='mine-row-left'>
+            <Text className='mine-row-icon'>💊</Text>
+            <View className='mine-row-text'>
+              <Text className='mine-row-title'>我的用药记录</Text>
+              <Text className='mine-row-desc'>上传与管理你当前的用药记录</Text>
+            </View>
+          </View>
+          <View className='mine-row-right'>
+            <Text className='mine-row-arrow'>›</Text>
+          </View>
+        </View>
 
         {/* 上传报告 */}
         <View className='mine-row' onClick={handleUpload}>
@@ -491,6 +656,58 @@ export default function MinePage() {
           </View>
         )}
       </View>
+
+      {/* 门店上报（折叠区）—— 门店交给我的服务记录 */}
+      {terminalReports.length > 0 && (
+        <View className='mine-section'>
+          <View className='mine-row' onClick={() => setShowTerminalReports((v) => !v)}>
+            <View className='mine-row-left'>
+              <Text className='mine-row-icon'>🏪</Text>
+              <View className='mine-row-text'>
+                <Text className='mine-row-title'>门店给我的记录</Text>
+                <Text className='mine-row-desc'>
+                  {terminalReports.length} 份门店服务记录
+                  {terminalReports.some((r) => r.status === 'pending') ? ' · 有待确认' : ''}
+                </Text>
+              </View>
+            </View>
+            <View className='mine-row-right'>
+              <Text className={`mine-row-arrow ${showTerminalReports ? 'mine-row-arrow--open' : ''}`}>
+                ›
+              </Text>
+            </View>
+          </View>
+
+          {showTerminalReports && (
+            <View className='mine-reports'>
+              {terminalReports.map((r) => (
+                <View key={r.id} className='mine-report-item'>
+                  <View
+                    className='mine-report-item-main'
+                    onClick={() => previewTerminalReport(r)}
+                  >
+                    <Text className='mine-report-name'>{r.name || '门店服务记录'}</Text>
+                    <Text className='mine-report-time'>
+                      {formatReportTime(r.created_at)}
+                      {r.note ? ` · ${r.note}` : ''}
+                    </Text>
+                  </View>
+                  {r.status === 'pending' ? (
+                    <View
+                      className='mine-report-confirm'
+                      onClick={() => handleConfirmTerminalReport(r)}
+                    >
+                      <Text className='mine-report-confirm-text'>确认收到</Text>
+                    </View>
+                  ) : (
+                    <Text className='mine-report-confirmed'>已确认</Text>
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
 
       {/* 账号 */}
       <View className='mine-section'>
