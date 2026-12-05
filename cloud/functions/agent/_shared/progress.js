@@ -388,6 +388,82 @@ function buildProgressInsight({ severity, adherence, streak } = {}) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 星球防护状态（游戏化护盾可视化，P1）                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 星球护盾结算（纯函数，给首页「星球防护」卡片）
+ *
+ * 隐喻：泪膜 = 星球防护护盾；症状 = 损伤；干预/产品 = 已部署的武器。
+ * 口径（不发明医学评分，全部来自真实记录）：
+ *   - 护盾值 = (1 - 近 7 天症状平均严重度 / 3) × 100，取整 0-100；
+ *     症状严重度 1-3 档；近 7 天 0 条症状 → 值为 null（不下结论）
+ *   - delta = (前窗口均值 - 近窗口均值) / 3 × 100，正数 = 护盾增厚
+ *     双窗口判定与「我的进步」同源（severity trend），保证两处数字一致
+ *   - state：thickening / stable / damaged / unknown（数据不足）
+ *   - 5 段完整度 = 近 N 天该属性「每日火力」均值 ÷ 5 × 100；
+ *     每日火力 = min(5, 当日该属性干预的能力值之和)；
+ *     能力值未评（0）不计火力 —— 归类是逐步补全的，未评不冒充
+ *
+ * @param {object} args
+ * @param {object} args.severity computeSeverityProgress 的结果
+ * @param {Array} args.interventionRows intervention_record 行（近 28 天窗口内即可）
+ * @param {Map} args.attrLookup 'id:<itemId>' / 'name:<itemName>' → { key, power }
+ * @param {number} [args.windowDays] 火力窗口天数（默认 7）
+ */
+function buildShield({ severity, interventionRows, attrLookup, windowDays = 7 } = {}) {
+  const s = severity || {}
+
+  // 护盾值与状态（症状双窗口）
+  const hasRecent = (s.recentCount || 0) > 0
+  const value = hasRecent ? Math.max(0, Math.min(100, Math.round((1 - s.recentAvg / 3) * 100))) : null
+  const delta = s.sufficient ? Math.round(((s.prevAvg - s.recentAvg) / 3) * 100) : 0
+  let state = 'unknown'
+  if (s.sufficient) {
+    if (s.change < 0) state = 'thickening'
+    else if (s.change > 0) state = 'damaged'
+    else state = 'stable'
+  }
+
+  // 属性段完整度（近 N 天每日火力）
+  const dates = []
+  for (let i = windowDays - 1; i >= 0; i--) dates.push(daysAgo(i))
+  const dateSet = new Set(dates)
+
+  const dayPower = new Map() // date → { attrKey → 当日火力累计 }
+  ;(interventionRows || []).forEach((r) => {
+    const date = toYmd(r.created_at)
+    if (!date || !dateSet.has(date)) return
+    const hit =
+      (r.item_id && attrLookup && attrLookup.get(`id:${r.item_id}`)) ||
+      (r.item_name && attrLookup && attrLookup.get(`name:${r.item_name}`)) ||
+      null
+    if (!hit || !hit.key) return
+    const power = Math.max(0, Math.min(5, Number(hit.power) || 0))
+    if (power === 0) return // 未评星不计火力
+    if (!dayPower.has(date)) dayPower.set(date, {})
+    const bucket = dayPower.get(date)
+    bucket[hit.key] = Math.min(5, (bucket[hit.key] || 0) + power)
+  })
+
+  const { ATTRIBUTES } = require('./attributes')
+  const segments = ATTRIBUTES.map((a) => {
+    let total = 0
+    dates.forEach((d) => {
+      total += (dayPower.get(d) || {})[a.key] || 0
+    })
+    return {
+      key: a.key,
+      label: a.label,
+      game_tag: a.game_tag,
+      pct: Math.round((total / (windowDays * 5)) * 100),
+    }
+  })
+
+  return { value, delta, state, segments, windowDays }
+}
+
 module.exports = {
   MILESTONES,
   round1,
@@ -402,4 +478,5 @@ module.exports = {
   detectAchievedMilestone,
   milestoneProgress,
   buildProgressInsight,
+  buildShield,
 }

@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
-import { View, Text, Button } from '@tarojs/components'
+import { View, Text, Button, Canvas } from '@tarojs/components'
 import HeatmapGrid from '../../components/HeatmapGrid/index'
 import { callCloud, handleCloudError } from '../../utils/cloud'
 import { getSlot, getSlotLabel, formatChineseDate } from '../../utils/time'
 import { groupByDate } from '../../utils/heatmap'
 import type { SlotCell } from '../../utils/heatmap'
-import type { Slot, UserSettings } from '../../utils/types'
+import type { Slot, UserSettings, ShieldStatus } from '../../utils/types'
+import { drawShieldRing, SHIELD_COLORS } from '../../utils/shield-ring'
 import { useFontScaleClass } from '../../utils/font-scale'
 import { consumePendingScene, isSceneBound, TERMINAL_BIND_PAGE } from '../../utils/terminal-scene'
 import './index.scss'
@@ -38,6 +39,8 @@ interface ProgressData {
     remaining: number
   }
   insight: { tone: 'up' | 'down' | 'flat' | 'pending'; headline: string; detail: string }
+  /** 星球防护护盾（游戏化可视化） */
+  shield: ShieldStatus
 }
 
 export default function IndexPage() {
@@ -247,6 +250,48 @@ export default function IndexPage() {
     }
   }
 
+  /* 星球防护护盾（游戏化可视化，口径同「我的进步」）
+     注意：这些派生值与下面的 useEffect 必须放在 `if (!ready) return null` 之前 ——
+     Hook 写在早退之后就是条件 Hook，ready 翻转时 React 抛「hooks 数量不一致」，
+     整页直接空白（2026-12-05 实测踩过）。 */
+  const shield = progressData?.shield || null
+  const shieldStateLabel = !shield
+    ? ''
+    : shield.state === 'thickening'
+      ? `护盾增厚${shield.delta > 0 ? ` +${shield.delta}` : ''}`
+      : shield.state === 'stable'
+        ? '护盾稳固'
+        : shield.state === 'damaged'
+          ? `护盾受损 ${shield.delta}`
+          : '记录还不够，先打卡点亮护盾'
+  const shieldCenterLabel = !shield
+    ? ''
+    : shield.state === 'thickening'
+      ? '护盾增厚'
+      : shield.state === 'stable'
+        ? '护盾稳固'
+        : shield.state === 'damaged'
+          ? '护盾受损'
+          : '待点亮'
+
+  /** 护盾数据就绪后画环（Canvas 2d，全平台一致） */
+  useEffect(() => {
+    if (!shield) return
+    Taro.createSelectorQuery()
+      .select('#shield-ring')
+      .fields({ node: true, size: true })
+      .exec((res: any[]) => {
+        const field = res && res[0]
+        if (!field || !field.node) return
+        drawShieldRing(field.node, field.width, field.height, Taro.getSystemInfoSync().pixelRatio || 2, shield.segments, {
+          value: shield.value,
+          label: shieldCenterLabel,
+        })
+      })
+    // shieldCenterLabel 随 shield 派生，不需要进依赖
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shield])
+
   if (!ready) return null
 
   const cellsByDate = groupByDate(cells)
@@ -422,6 +467,39 @@ export default function IndexPage() {
               ))}
             </View>
           )}
+        </View>
+      )}
+
+      {/* 星球防护 —— 泪膜护盾的游戏化可视化（数据与「我的进步」同源） */}
+      {shield && (
+        <View className='card idx-shield'>
+          <View className='idx-shield-head'>
+            <Text className='idx-progress-eyebrow'>PLANET SHIELD · 星球防护</Text>
+            <Text className='idx-shield-title'>{shieldStateLabel}</Text>
+          </View>
+
+          <View className='idx-shield-ring-wrap'>
+            <Canvas type='2d' id='shield-ring' className='idx-shield-ring' />
+          </View>
+
+          {/* 5 段护盾 = 5 个病因侧的防御活跃度 */}
+          <View className='idx-shield-legend'>
+            {shield.segments.map((seg) => (
+              <View key={seg.key} className='idx-shield-legend-row'>
+                <View
+                  className='idx-shield-dot'
+                  style={{ background: SHIELD_COLORS[seg.key] || '#94A8A0' }}
+                />
+                <Text className='idx-shield-legend-name'>{seg.label}</Text>
+                <Text className='idx-shield-legend-tag'>{seg.game_tag}</Text>
+                <Text className='idx-shield-legend-pct'>{seg.pct}%</Text>
+              </View>
+            ))}
+          </View>
+
+          <Text className='idx-shield-foot'>
+            护盾来自你的打卡记录（症状 + 干预武器的属性火力），仅供参考，不构成诊疗建议。
+          </Text>
         </View>
       )}
 

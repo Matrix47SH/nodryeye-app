@@ -205,6 +205,22 @@
   测试 `test-attribute-fields.js` **13/13**（创建/列表/字典/编辑语义/校验/存量降级）+
   `test-catalog-approval` 17/17 无回归，均已纳入 run-regression。
   已发布：网页端 deploy 全绿 · 云函数 7 个重部署。
+- 2026-12-05 12:40 — 🟢 Codex · **「星球防护状态」P1 首页护盾环卡片**（设计方案见
+  `.trae/documents/星球防护状态设计方案.md`，3 个分叉用户已拍板）：
+  共享层 `progress.buildShield`（纯函数，13 个新单测）——
+  护盾值 = (1 - 近 7 天症状均值/3)×100（与「我的进步」同源）·
+  状态 = 双窗口判定映射（增厚/稳固/受损/未知）·
+  5 段完整度 = 近 7 天该属性每日火力均值 ÷ 5（火力 = 干预能力值之和，日封顶 5，
+  未评星不计火力 —— 归类逐步补全，未评不冒充）。
+  `getProgress` 带出 `shield`（干预记录按 item_id / 名称回退归类）。
+  首页「星球防护」卡片：Canvas 2d 护盾环（5 段彩色弧 + 环心星球护盾值，
+  CSS conic-gradient 在小程序 WebView 兼容性不稳故用 Canvas）+ 5 属性图例
+  （徽章同 admin 5 色）+ 合规脚注「护盾来自你的打卡记录…不构成诊疗建议」。
+  **踩坑记录**：`useEffect` 写在 `if (!ready) return null` 之后 = 条件 Hook，
+  ready 翻转时 React 抛 hooks 数量不一致 → 整页空白（首页「有内容」用例挂掉后定位），
+  Hook 已移至早退之前并留注释。测试：progress-unit **53/53**（+13）·
+  shield-api **7/7** · ui-flow **10/10**，均已纳入 run-regression。
+  已发布：小程序 upload（主包 678.0KB）· patient/doctor/api 云函数重部署。
 
 
 ## Pending Deploy Steps

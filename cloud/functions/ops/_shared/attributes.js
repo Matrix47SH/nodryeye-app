@@ -56,7 +56,15 @@ const POWER_MAX = 5
 /** 归类备注长度上限 */
 const NOTE_LIMIT = 120
 
-const { fail } = require('./db')
+/**
+ * 与 db.js fail() 完全同形
+ *
+ * 这里刻意不 require ./db —— db.js 顶层依赖 wx-server-sdk，
+ * 引了会把 progress.js 的纯计算单测一起拖进 stub 依赖里。
+ */
+function fail(message, statusCode = 400) {
+  return { ok: false, message, statusCode }
+}
 
 /**
  * 解析并校验请求里的属性字段

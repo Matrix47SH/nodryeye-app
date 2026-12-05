@@ -2360,6 +2360,21 @@ async function getProgress(event, payload) {
   const milestones = progress.computeMilestones(streak)
   const milestone = progress.milestoneProgress(streak)
 
+  // 星球防护护盾（游戏化可视化）：干预 → 属性归类 + 能力值，注入 5 段护盾
+  const attrLookup = new Map()
+  ;(await loadMergedItems(null, {})).forEach(({ row }) => {
+    const attr = { key: row.attribute_key || '', power: Number(row.attribute_power) || 0 }
+    if (!attr.key) return
+    if (row._id) attrLookup.set(`id:${row._id}`, attr)
+    if (row.name) attrLookup.set(`name:${row.name}`, attr)
+  })
+  const shield = progress.buildShield({
+    severity,
+    interventionRows: interventions,
+    attrLookup,
+    windowDays: 7,
+  })
+
   // 一句话总结
   const insight = progress.buildProgressInsight({ severity, adherence, streak })
 
@@ -2388,6 +2403,8 @@ async function getProgress(event, payload) {
       remaining: milestone.remaining,
     },
     insight,
+    // 星球防护护盾（与「我的进步」同源的症状口径 + 属性火力）
+    shield,
   }
 }
 

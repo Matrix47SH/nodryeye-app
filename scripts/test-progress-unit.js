@@ -200,8 +200,81 @@ check('一次跨多个阈值时取最高的那个', mJump && mJump.key === 'stre
 const m100 = progress.detectAchievedMilestone(99, 100)
 check('第 100 天达成 streak_100', m100 && m100.key === 'streak_100', m100 && m100.title)
 
+console.log('\n[7] 星球护盾结算（buildShield）')
+{
+  const ts = (dateStr) => new Date(`${dateStr}T10:00:00`).getTime()
+  const attrLookup = new Map([
+    ['id:i1', { key: 'tear_film', power: 4 }],
+    ['id:i2', { key: 'eyelid', power: 3 }],
+    ['id:i3', { key: 'inflammation', power: 0 }], // 未评星 → 不计火力
+    ['name:热敷', { key: 'eyelid', power: 2 }], // 无 item_id 时按名称回退
+  ])
+  const rows = [
+    { created_at: ts(progress.daysAgo(0)), item_id: 'i1', item_name: '玻璃酸钠' },
+    { created_at: ts(progress.daysAgo(0)), item_id: 'i2', item_name: '热敷眼罩' },
+    { created_at: ts(progress.daysAgo(1)), item_name: '热敷' }, // 名称回退
+    { created_at: ts(progress.daysAgo(1)), item_id: 'i3', item_name: '环孢素' }, // 未评星
+    { created_at: ts(progress.daysAgo(3)), item_id: 'i1', item_name: '玻璃酸钠' },
+    { created_at: ts(progress.daysAgo(9)), item_id: 'i1', item_name: '玻璃酸钠' }, // 窗口外
+  ]
+  const shield = progress.buildShield({
+    severity: { sufficient: true, prevAvg: 2, recentAvg: 1.5, change: -0.5, improved: true, prevCount: 3, recentCount: 3 },
+    interventionRows: rows,
+    attrLookup,
+    windowDays: 7,
+  })
+
+  check('护盾值 = (1 - 近窗口均值/3)×100', shield.value === 50, String(shield.value))
+  check('delta = 双窗口差值换算点数（正 = 增厚）', shield.delta === 17, String(shield.delta))
+  check('症状改善 → state=thickening', shield.state === 'thickening', shield.state)
+  check('5 个属性段齐全', shield.segments.length === 5, String(shield.segments.length))
+
+  const seg = (k) => shield.segments.find((s) => s.key === k)
+  // tear_film：4（今天）+ 4（第 3 天）= 8 / (7×5) ≈ 23%
+  check('段完整度 = 每日火力均值 ÷ 5', seg('tear_film').pct === 23, String(seg('tear_film').pct))
+  // eyelid：3（今天，id 命中）+ 2（第 1 天，名称回退）= 5 / 35 ≈ 14%
+  check('无 item_id 时按名称回退归类', seg('eyelid').pct === 14, String(seg('eyelid').pct))
+  check('未评星干预不计火力', seg('inflammation').pct === 0, String(seg('inflammation').pct))
+  check('窗口外记录不计火力', seg('tear_film').pct === 23, String(seg('tear_film').pct))
+
+  // 每日火力封顶 5
+  const capped = progress.buildShield({
+    severity: { sufficient: false },
+    interventionRows: [
+      { created_at: ts(progress.daysAgo(0)), item_id: 'i1' },
+      { created_at: ts(progress.daysAgo(0)), item_id: 'i1' },
+      { created_at: ts(progress.daysAgo(0)), item_id: 'i1' },
+    ],
+    attrLookup,
+    windowDays: 7,
+  })
+  // 3 次 4 星 = 12 → 封顶 5 → 5/35 ≈ 14%
+  check('每日火力封顶 5', capped.segments.find((s) => s.key === 'tear_film').pct === 14, String(capped.segments.find((s) => s.key === 'tear_film').pct))
+  check('双窗口不足 → state=unknown', capped.state === 'unknown', capped.state)
+
+  const damaged = progress.buildShield({
+    severity: { sufficient: true, prevAvg: 1, recentAvg: 2, change: 1, improved: false, prevCount: 3, recentCount: 3 },
+    interventionRows: [],
+    attrLookup: new Map(),
+    windowDays: 7,
+  })
+  check('症状上升 → state=damaged 且 delta 为负', damaged.state === 'damaged' && damaged.delta < 0, `${damaged.state}/${damaged.delta}`)
+
+  const stable = progress.buildShield({
+    severity: { sufficient: true, prevAvg: 1.5, recentAvg: 1.5, change: 0, improved: false, prevCount: 3, recentCount: 3 },
+    interventionRows: [],
+    attrLookup: new Map(),
+    windowDays: 7,
+  })
+  check('症状持平 → state=stable', stable.state === 'stable', stable.state)
+
+  const empty = progress.buildShield({})
+  check('空数据 → 护盾值 null、全段 0', empty.value === null && empty.segments.every((s) => s.pct === 0), JSON.stringify(empty))
+}
+
 console.log('\n========================================')
 console.log(`通过 ${pass} / 失败 ${fail}`)
+console.log(`结果：${pass} 通过 / ${fail} 失败`)
 if (failures.length) {
   console.log('\n失败项：')
   failures.forEach((f, i) => console.log(`  ${i + 1}. ${f}`))

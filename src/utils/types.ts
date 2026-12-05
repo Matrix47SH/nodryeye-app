@@ -373,6 +373,20 @@ export interface AttributeFields {
   attribute_note?: string
 }
 
+/**
+ * 星球防护护盾（patient.getProgress 返回的 shield 字段）
+ *
+ * value = (1 - 近 7 天症状均值/3) × 100；null = 数据不足
+ * segments = 5 个属性段的火力完整度（近 7 天每日火力均值 ÷ 5）
+ */
+export interface ShieldStatus {
+  value: number | null
+  delta: number
+  state: 'thickening' | 'stable' | 'damaged' | 'unknown'
+  segments: { key: string; label: string; game_tag: string; pct: number }[]
+  windowDays: number
+}
+
 export interface Product extends AttributeFields {
   _id?: string
   name: string
