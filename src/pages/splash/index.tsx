@@ -15,6 +15,8 @@ interface Slide {
   theme: string
   kind: string
   order: number
+  /** 当前患者是否已收藏（后端按 openid 标注） */
+  favorited?: boolean
 }
 
 /** 内容类型的眉标（与 admin 后台「内容类型」一一对应） */
@@ -93,6 +95,30 @@ export default function SplashPage() {
     }
   }, [])
 
+  /**
+   * 收藏 / 取消收藏（内驱沉淀，不挂积分）
+   *
+   * 收藏的卡片进「我的收藏」—— 玩家主动收集对自己有用的干眼知识，
+   * 这份「我攒下来的东西」本身就是坚持的动力。
+   */
+  const handleFavorite = useCallback(async (slide: Slide, index: number) => {
+    try {
+      const res = (await callCloud('patient', {
+        action: 'toggleSlideFavorite',
+        payload: { id: slide.id },
+      })) as { ok: boolean; data?: { favorited: boolean } }
+      if (!res || !res.ok) return
+      const favorited = !!(res.data && res.data.favorited)
+      setSlides((prev) => prev.map((s, i) => (i === index ? { ...s, favorited } : s)))
+      Taro.showToast({
+        title: favorited ? '已收藏，在「我的」里查看' : '已取消收藏',
+        icon: 'none',
+      })
+    } catch {
+      // 收藏失败不打断开屏引导
+    }
+  }, [])
+
   const handleTouchStart = useCallback((e: TouchEvent) => {
     const t = e.touches[0]
     if (t) touchStartX.current = t.clientX
@@ -154,6 +180,16 @@ export default function SplashPage() {
                 />
               )}
               <View className='splash-mask' />
+              {/* 收藏按钮：点它不进详情（stopPropagation），只做收藏 */}
+              <View
+                className={`splash-fav tap${slide.favorited ? ' splash-fav--on' : ''}`}
+                onClick={(e: any) => {
+                  e.stopPropagation()
+                  handleFavorite(slide, i)
+                }}
+              >
+                <Text className='splash-fav-icon'>{slide.favorited ? '♥' : '♡'}</Text>
+              </View>
               <View className='splash-text'>
                 {slide.kind && KIND_LABEL[slide.kind] ? (
                   <View className='splash-kind'>

@@ -399,6 +399,11 @@ export default function MinePage() {
     Taro.navigateTo({ url: '/pages/message/index' })
   }, [])
 
+  /** 跳转我的收藏（收藏的图文卡片，内驱沉淀） */
+  const goFavorites = useCallback(() => {
+    Taro.navigateTo({ url: '/pages/favorites/index' })
+  }, [])
+
   /** 跳转数据授权管理（需求 13：谁能看你的检查报告 / 用药记录） */
   const goAccess = useCallback(() => {
     Taro.navigateTo({ url: '/pages/access/index' })
@@ -537,6 +542,20 @@ export default function MinePage() {
       {/* 数据管理 */}
       <View className='mine-section'>
         <Text className='mine-section-title'>数据管理</Text>
+
+        {/* 我的收藏（收藏的图文卡片，内驱沉淀） */}
+        <View className='mine-row' onClick={goFavorites}>
+          <View className='mine-row-left'>
+            <Text className='mine-row-icon'>📚</Text>
+            <View className='mine-row-text'>
+              <Text className='mine-row-title'>我的收藏</Text>
+              <Text className='mine-row-desc'>你收藏的干眼护理知识卡片</Text>
+            </View>
+          </View>
+          <View className='mine-row-right'>
+            <Text className='mine-row-arrow'>›</Text>
+          </View>
+        </View>
 
         {/* 我的授权（需求 13） */}
         <View className='mine-row' onClick={goAccess}>

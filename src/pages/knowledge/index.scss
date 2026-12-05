@@ -125,6 +125,58 @@
   display: block;
 }
 
+/* --- 操作条：收藏 + 转发 --- */
+.knl-actions {
+  margin: var(--s-5) var(--s-6) var(--s-6);
+  display: flex;
+  gap: var(--s-4);
+}
+
+.knl-act {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: 88rpx;
+  border-radius: var(--r-md);
+  background: var(--bg-tertiary);
+  border: 1rpx solid var(--line);
+  padding: 0;
+  line-height: 1;
+}
+
+/* Button 组件默认样式重置（转发用 open-type=share 的原生 Button） */
+.knl-act--share {
+  margin: 0;
+  font-size: inherit;
+}
+
+.knl-act--share::after {
+  border: none;
+}
+
+.knl-act-icon {
+  font-size: 36rpx;
+  color: var(--ink-secondary);
+}
+
+.knl-act-text {
+  font-size: var(--fs-base);
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
+.knl-act--on {
+  background: rgba(10, 92, 68, 0.1);
+  border-color: var(--accent);
+}
+
+.knl-act--on .knl-act-icon,
+.knl-act--on .knl-act-text {
+  color: var(--accent);
+}
+
 /* --- 底部免责 --- */
 .knl-footer-note {
   margin: 0 var(--s-6) var(--s-8);

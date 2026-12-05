@@ -31,6 +31,7 @@ const SUITE = [
   { name: 'test-b3-settlement', desc: 'B3 绑定与结算闭环' },
   { name: 'test-c1-agent', desc: 'C1 AI Agent 自动回复' },
   { name: 'test-slides-api', desc: '开屏图文 admin CRUD' },
+  { name: 'test-slide-favorites', desc: '图文收藏（我的收藏）' },
   { name: 'test-admin-ops-api', desc: 'Admin 反馈 / 需求 / 终端管理' },
   { name: 'test-terminal-reports', desc: '终端上报通道' },
   { name: 'test-careplan-api', desc: '医生开护理方案' },

@@ -532,6 +532,21 @@ const COLLECTION_INDEXES = [
       },
     ],
   },
+  /* ---------- 图文收藏（患者内驱沉淀） ---------- */
+  {
+    name: 'slide_favorite',
+    indexes: [
+      {
+        // 我的收藏列表：where({_openid}) + orderBy(created_at desc)
+        name: 'openid_created',
+        keys: [
+          { field: '_openid', order: 'asc' },
+          { field: 'created_at', order: 'desc' },
+        ],
+      },
+    ],
+  },
+
   /* ---------- 网页端分片上传（临时分片，合并后即删） ---------- */
   {
     name: 'upload_chunk',

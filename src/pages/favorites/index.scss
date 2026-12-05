@@ -1,0 +1,152 @@
+/**
+ * Favorites - 我的收藏页
+ * 患者收藏的图文卡片列表（内驱沉淀，不计分）
+ */
+
+.favs {
+  min-height: 100vh;
+  background: var(--bg-secondary);
+}
+
+.favs-loading {
+  padding: var(--s-8);
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.favs-head {
+  padding: var(--s-6) var(--s-6) var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.favs-title {
+  font-size: var(--fs-xl);
+  color: var(--ink);
+}
+
+.favs-sub {
+  color: var(--ink-muted);
+}
+
+/* --- 空态 --- */
+.favs-empty {
+  padding: var(--s-8) var(--s-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-4);
+}
+
+.favs-empty-icon {
+  font-size: 96rpx;
+  line-height: 1;
+  color: var(--ink-disabled);
+}
+
+.favs-empty-title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.favs-empty-hint {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  text-align: center;
+  line-height: 1.7;
+  max-width: 480rpx;
+}
+
+.favs-empty-btn {
+  margin-top: var(--s-4);
+}
+
+/* --- 卡片列表 --- */
+.favs-list {
+  padding: 0 var(--s-6) var(--s-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.fav-card {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.fav-thumb {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.fav-thumb-img {
+  width: 100%;
+  height: 100%;
+}
+
+.fav-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.fav-kind {
+  align-self: flex-start;
+  padding: 2rpx var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--bg-tertiary);
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.fav-title {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+.fav-subtitle {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+.fav-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+
+.fav-day {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+}
+
+.fav-arrow {
+  font-size: var(--fs-lg);
+  color: var(--ink-disabled);
+  line-height: 1;
+}

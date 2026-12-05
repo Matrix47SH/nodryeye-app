@@ -47,6 +47,7 @@ COLLECTIONS=(
   patient_prescription
   terminal_report
   upload_chunk
+  slide_favorite
 )
 
 # 传入参数时只用这些

@@ -26,6 +26,7 @@ const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 
 const db = cloud.database()
+const _ = db.command
 
 const { fail } = require('./db')
 const { resolveActor, requireAdmin } = require('./auth')
@@ -134,8 +135,9 @@ function sortSlides(rows) {
  *
  * 只返回 enabled 的，按 order 升序。
  * 最多 PUBLIC_LIMIT 条 —— 开屏是首屏，超过 10 屏没人会看完。
+ * 带 event 时顺带标注每条的收藏态（favorited），省掉前端二次查询。
  */
-async function getPublicSlides() {
+async function getPublicSlides(event) {
   const res = await db
     .collection('onboarding_slide')
     .where({ enabled: true })
@@ -144,7 +146,9 @@ async function getPublicSlides() {
     .catch(() => ({ data: [] }))
 
   const rows = sortSlides(res.data || []).slice(0, PUBLIC_LIMIT)
-  return { slides: rows.map(formatSlide) }
+  const slides = rows.map(formatSlide)
+  await markFavorites(event, slides)
+  return { slides }
 }
 
 /**
@@ -164,7 +168,130 @@ async function getPublicSlide(event, payload) {
     return { slide: null }
   }
 
-  return { slide: formatSlide(doc) }
+  const slide = formatSlide(doc)
+  await markFavorites(event, [slide])
+  return { slide }
+}
+
+/* ------------------------------------------------------------------ */
+/* 患者端：收藏（slide_favorite）                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 收藏是内驱动作：患者把「对自己有用」的干眼护理知识沉淀下来，
+ * 「我的收藏」就是这份沉淀的可视化（收集感，不挂积分 —— 一旦计分就变外部激励）。
+ *
+ * 数据模型（slide_favorite）：
+ *   _id        `${openid}:${slideId}` —— 天然幂等，重复收藏不会写重
+ *   _openid    收藏人
+ *   slide_id   图文 id
+ *   created_at 收藏时间（列表按它倒序）
+ */
+
+/** 静默取患者 openid（公开读接口顺带标注收藏态；未登录不算错） */
+async function quietPatientOpenid(event) {
+  try {
+    const actor = await resolveActor(event, { allowPatient: true, allowStaff: false })
+    return (actor && actor.openid) || ''
+  } catch {
+    return ''
+  }
+}
+
+/** 患者身份硬要求（收藏写操作用） */
+async function requirePatientOpenid(event) {
+  const actor = await resolveActor(event, { allowPatient: true, allowStaff: false })
+  if (!actor || !actor.openid) {
+    const err = new Error('未登录或登录已过期')
+    err.statusCode = 401
+    throw err
+  }
+  return actor.openid
+}
+
+/** 给一组 slide 打收藏态（favorited） */
+async function markFavorites(event, slides) {
+  const openid = await quietPatientOpenid(event)
+  if (!openid || slides.length === 0) {
+    slides.forEach((s) => {
+      s.favorited = false
+    })
+    return
+  }
+  const ids = slides.map((s) => s.id)
+  const favRes = await db
+    .collection('slide_favorite')
+    .where({ _openid: openid, slide_id: _.in(ids) })
+    .limit(ids.length)
+    .get()
+    .catch(() => ({ data: [] }))
+  const favIds = new Set((favRes.data || []).map((f) => f.slide_id))
+  slides.forEach((s) => {
+    s.favorited = favIds.has(s.id)
+  })
+}
+
+/**
+ * 收藏 / 取消收藏（toggle，幂等）
+ */
+async function toggleSlideFavorite(event, payload) {
+  const openid = await requirePatientOpenid(event)
+
+  const id = String((payload && payload.id) || '').trim()
+  if (!id) return fail('缺少图文标识')
+
+  const docRes = await db.collection('onboarding_slide').doc(id).get().catch(() => null)
+  if (!(docRes && docRes.data)) return fail('图文不存在')
+
+  const favId = `${openid}:${id}`
+  const existing = await db.collection('slide_favorite').doc(favId).get().catch(() => null)
+
+  if (existing && existing.data) {
+    await db.collection('slide_favorite').doc(favId).remove()
+    return { id, favorited: false }
+  }
+
+  await db.collection('slide_favorite').doc(favId).set({
+    data: { _openid: openid, slide_id: id, created_at: Date.now() },
+  })
+  return { id, favorited: true }
+}
+
+/**
+ * 我的收藏（按收藏时间倒序）
+ *
+ * 图文被 admin 删除 → 收藏自然失效、不再返回；
+ * 只是停用 → 仍返回（收藏是用户自己的沉淀，点开详情由 getPublicSlide 报「已下线」）。
+ */
+async function listMySlideFavorites(event) {
+  const openid = await requirePatientOpenid(event)
+
+  const favRes = await db
+    .collection('slide_favorite')
+    .where({ _openid: openid })
+    .orderBy('created_at', 'desc')
+    .limit(100)
+    .get()
+    .catch(() => ({ data: [] }))
+  const favs = favRes.data || []
+  if (favs.length === 0) return { slides: [] }
+
+  const ids = favs.map((f) => f.slide_id)
+  const slideRes = await db
+    .collection('onboarding_slide')
+    .where({ _id: _.in(ids) })
+    .limit(ids.length)
+    .get()
+    .catch(() => ({ data: [] }))
+  const byId = new Map((slideRes.data || []).map((s) => [s._id, s]))
+
+  const slides = []
+  favs.forEach((f) => {
+    const doc = byId.get(f.slide_id)
+    if (!doc) return
+    slides.push({ ...formatSlide(doc), favorited: true, favorited_at: f.created_at })
+  })
+  return { slides }
 }
 
 /* ------------------------------------------------------------------ */
@@ -388,7 +515,9 @@ module.exports = {
   KINDS,
   PUBLIC_LIMIT,
   SLIDE_ACTIONS,
-  // 患者端云函数直接调用这两个（不走 action 表）
+  // 患者端云函数直接调这些（不走 api 的 action 表 —— 收藏按患者 openid 归属）
   getPublicSlides,
   getPublicSlide,
+  toggleSlideFavorite,
+  listMySlideFavorites,
 }

@@ -15,6 +15,8 @@ export default defineAppConfig({
     'pages/agreement/index',
     // 图文详情（干眼知识 / 功能说明正文）
     'pages/knowledge/index',
+    // 我的收藏（患者收藏的图文卡片，内驱沉淀）
+    'pages/favorites/index',
     // 患者数据授权管理 / 我的用药记录（需求 13）
     'pages/access/index',
     'pages/prescription/index',

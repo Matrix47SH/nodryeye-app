@@ -56,6 +56,35 @@
   background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.45) 100%);
 }
 
+/* 收藏按钮（点它不进详情，只做收藏） */
+.splash-fav {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 24rpx);
+  right: var(--s-6);
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.splash-fav-icon {
+  font-size: 40rpx;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.splash-fav--on {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.splash-fav--on .splash-fav-icon {
+  color: #ff6b6b;
+}
+
 .splash-text {
   position: absolute;
   left: 0;

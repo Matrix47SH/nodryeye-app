@@ -2046,8 +2046,8 @@ async function voteFeature(event, payload) {
  * 委托给共享层 slides.js —— admin 后台与患者端共用同一份字段口径。
  * 不做鉴权：图文是全局公开内容，开屏在进入业务前展示。
  */
-async function getOnboardingSlides() {
-  return slides.getPublicSlides()
+async function getOnboardingSlides(event) {
+  return slides.getPublicSlides(event)
 }
 
 /**
@@ -2055,6 +2055,22 @@ async function getOnboardingSlides() {
  */
 async function getSlide(event, payload) {
   return slides.getPublicSlide(event, payload)
+}
+
+/**
+ * 收藏 / 取消收藏图文（toggle）
+ *
+ * 收藏是内驱动作：把有用的干眼护理知识沉淀到「我的收藏」，不挂积分。
+ */
+async function toggleSlideFavorite(event, payload) {
+  return slides.toggleSlideFavorite(event, payload)
+}
+
+/**
+ * 我的收藏（收藏的图文卡片，按收藏时间倒序）
+ */
+async function listMySlideFavorites(event, payload) {
+  return slides.listMySlideFavorites(event, payload)
 }
 
 /**
@@ -2611,6 +2627,9 @@ const ACTIONS = {
   getOnboardingSlides,
   // 单条图文正文（阅读页）
   getSlide,
+  // 图文收藏（我的收藏，内驱沉淀不挂积分）
+  toggleSlideFavorite,
+  listMySlideFavorites,
   // 终端上报（门店服务留痕）：患者端读 + 确认
   listMyTerminalReports,
   confirmTerminalReport,

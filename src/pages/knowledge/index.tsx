@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
-import Taro, { useDidShow, useRouter } from '@tarojs/taro'
-import { View, Text, Image } from '@tarojs/components'
+import Taro, { useDidShow, useRouter, useShareAppMessage } from '@tarojs/taro'
+import { View, Text, Image, Button } from '@tarojs/components'
 import { callCloud, handleCloudError } from '../../utils/cloud'
 import { useFontScaleClass } from '../../utils/font-scale'
 import './index.scss'
@@ -11,8 +11,8 @@ import './index.scss'
  * 从开屏 Hero 图文点进来：slide 有正文（body）时展示完整内容，
  * 没正文的 slide 走原来的 link 跳转，不进本页。
  *
- * 只读页面 —— 不做评论、不做分享激励，
- * 知识页的价值在于「读完知道该怎么做」，不是制造互动。
+ * 知识页的价值在于「读完知道该怎么做」，不是制造互动 ——
+ * 所以只有两个轻动作：收藏（沉淀到「我的收藏」）和转发给好友，不做评论、不计分。
  */
 
 interface Slide {
@@ -23,6 +23,8 @@ interface Slide {
   image_url: string
   theme: string
   kind: string
+  /** 当前患者是否已收藏（后端按 openid 标注） */
+  favorited?: boolean
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -78,6 +80,32 @@ export default function KnowledgePage() {
   useDidShow(() => {
     // 返回本页时若 id 变了重新拉（本页不缓存）
   })
+
+  /** 转发给好友：卡片带标题，点开直达本篇内容 */
+  useShareAppMessage(() => ({
+    title: slide ? `${slide.title} · 不干眼星球` : '不干眼星球 · 干眼护理知识',
+    path: `/pages/knowledge/index?id=${encodeURIComponent((router.params && router.params.id) || '')}`,
+  }))
+
+  /** 收藏 / 取消收藏（内驱沉淀，不挂积分） */
+  const handleFavorite = useCallback(async () => {
+    if (!slide) return
+    try {
+      const res = (await callCloud('patient', {
+        action: 'toggleSlideFavorite',
+        payload: { id: slide.id },
+      })) as { ok: boolean; data?: { favorited: boolean } }
+      if (!res || !res.ok) return
+      const favorited = !!(res.data && res.data.favorited)
+      setSlide((prev) => (prev ? { ...prev, favorited } : prev))
+      Taro.showToast({
+        title: favorited ? '已收藏，在「我的」里查看' : '已取消收藏',
+        icon: 'none',
+      })
+    } catch (err) {
+      handleCloudError(err, '收藏失败')
+    }
+  }, [slide])
 
   // 加载中
   if (loading) {
@@ -140,6 +168,21 @@ export default function KnowledgePage() {
               {para}
             </Text>
           ))}
+      </View>
+
+      {/* 操作条：收藏沉淀到「我的收藏」+ 转发给好友 */}
+      <View className='knl-actions'>
+        <View
+          className={`knl-act tap${slide.favorited ? ' knl-act--on' : ''}`}
+          onClick={handleFavorite}
+        >
+          <Text className='knl-act-icon'>{slide.favorited ? '♥' : '♡'}</Text>
+          <Text className='knl-act-text'>{slide.favorited ? '已收藏' : '收藏'}</Text>
+        </View>
+        <Button className='knl-act knl-act--share' openType='share'>
+          <Text className='knl-act-icon'>↗</Text>
+          <Text className='knl-act-text'>转发给好友</Text>
+        </Button>
       </View>
 
       {/* 底部说明：知识不替代诊断 */}

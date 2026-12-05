@@ -174,6 +174,20 @@
   最终状态）+ web 子集复跑 4/0。固定测试账号：admin `13900000009`、
   DED A `13900000001`（种子密码 `DryEye@2026`）、DED B `13900000002`；
   API 测试自建账号统一用 `DryEye@Test2026`。
+- 2026-12-05 11:10 — 🟢 Codex · **图文收藏（用户需求：「onboarding slide 可以收藏或
+  收藏并转发，我的里有我收藏的卡片」）**：
+  新集合 `slide_favorite`（`_id = openid:slideId` 天然幂等）+ 索引 `_openid+created_at`。
+  患者端 `toggleSlideFavorite`（toggle 幂等）/ `listMySlideFavorites`（收藏时间倒序）；
+  `getOnboardingSlides` / `getSlide` 顺带标注 `favorited` 省一次查询。
+  小程序 UI：开屏每屏右上角 ♡ 收藏按钮（不打断进详情）· 知识页底部「收藏 / 转发给好友」
+  操作条（转发 `open-type=share`，卡片直达本篇）· 「我的」新增「我的收藏」→ 新页面
+  卡片墙（主题渐变缩略 + 眉标 + 收藏日期，空态引导去逛图文）。
+  **设计口径**：收藏是内驱沉淀（收集感），**不挂积分** —— 一旦计分就变外部激励；
+  admin 停用图文后收藏沉淀仍在（点开详情才报「已下线」），图文删除则收藏自动失效。
+  测试 `test-slide-favorites.js` **16/16**（toggle 幂等 · 收藏态标注 · 倒序 ·
+  不存在拒 · 停用后沉淀保留 · 删除后失效），已纳入 run-regression；
+  子集回归 slides/patient/favorites 3/0 + ui-flow 10/10。
+  已发布：小程序 upload（主包 673.1KB）· patient/api 云函数重部署。
 
 
 ## Pending Deploy Steps
