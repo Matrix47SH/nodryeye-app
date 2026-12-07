@@ -3,7 +3,7 @@ import Taro from '@tarojs/taro'
 import { View, Text, Canvas } from '@tarojs/components'
 import { callCloud } from '../../utils/cloud'
 import type { ShieldStatus, DeployedWeapon } from '../../utils/types'
-import { animateShieldRing, shieldStateText } from '../../utils/shield-ring'
+import { animateShieldRing, shieldStateText, shieldCenterText, shieldAdvice } from '../../utils/shield-ring'
 import './index.scss'
 
 interface Props {
@@ -84,7 +84,8 @@ export default function RewardFeedback({
           shield.segments,
           {
             value: shield.value,
-            label: shield.state === 'damaged' ? '护盾受损' : shield.state === 'stable' ? '护盾稳固' : shield.state === 'thickening' ? '护盾增厚' : '待点亮',
+            label: shieldCenterText(shield.state),
+            state: shield.state,
           },
           800
         )
@@ -134,6 +135,7 @@ export default function RewardFeedback({
             <Canvas type='2d' id='rwd-shield-ring' className='rwd-shield-ring' />
           </View>
           <Text className='rwd-shield-state'>{shieldStateText(shield.state, shield.delta)}</Text>
+          <Text className='rwd-shield-advice'>{shieldAdvice(shield.state)}</Text>
         </View>
       )}
 

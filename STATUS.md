@@ -233,7 +233,22 @@
   护盾环 Canvas ✓ · 「今日武器部署 · 9 件」· 点开属性描述 ✓。
   测试：test-shield-api **10/10**（+3 个 deployed 用例）· patient-actions 25/25 ·
   ui-flow 10/10。已发布：小程序 upload · patient 云函数重部署。
-  注：P2 剩余「星球轻度表情」（增厚微笑/受损转阴）未做，等下一轮。
+  注：P2 剩余「星球轻度表情」已于 2026-12-07 补齐，见下条。
+- 2026-12-07 11:20 — 🟢 Codex · **「星球防护状态」P2 收尾：星球轻度表情**：
+  环心星球按护盾状态换底色 + 极简表情（两点眼 + 一条口弧），数值仍留在环心（P1 读数不动）。
+  ① 配色：增厚 `#0E7A5A` 提亮 / 稳固 `#0A5C44` 常态 / 受损 `#4F625B` 降饱和灰绿 /
+  待点亮 `#6F827B` —— **受损不用红色警报**（恐吓式视觉会放大焦虑，且易被读成医学判断）。
+  ② 表情：增厚明显微笑（口弧深 0.05w）/ 稳固浅弧（0.022w）/ 受损与待点亮平直无表情 ——
+  **不画哭脸**，受损只是「这几天状态一般」。
+  ③ 文案去恐吓：`护盾受损 -7` → `星球转阴 -7`；新增温和建议行（首页卡 + 结算反馈），
+  全部以「记录显示…」开头，不含疗效承诺词、不点名具体药物（合规边界 1/3）。
+  ④ 收敛重复：首页与结算原本各自内联一套状态词三元表达式，统一到
+  `shield-ring.ts` 的 `shieldStateText` / `shieldCenterText` / `shieldAdvice`。
+  测试：新增 `scripts/test-shield-face.js` **45/45**（转译 TS + 假 Canvas 上下文断言
+  四态配色 / 眼位 / 口弧深度 / 不遮挡读数 / 动效收敛 / 文案合规），已纳入 run-regression。
+  回归：shield-face 45/45 · progress-unit 53/53 · shared-consistency ✅ · taro build 通过。
+  ⚠️ devtools 登录过期（`需要重新登录`），像素级目视确认待补 —— 绘制逻辑已由单测覆盖，
+  WebView 只用到 arc / quadraticCurveTo / fillText 等标准 Canvas 2d API，失败可优雅降级。
 
 
 ## Pending Deploy Steps

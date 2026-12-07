@@ -20,7 +20,19 @@ export const SHIELD_COLORS: Record<string, string> = {
 }
 
 const TRACK_COLOR = '#E6EDEA'
-const PLANET_COLOR = '#0A5C44'
+
+/**
+ * 环心星球配色（按护盾状态）
+ *
+ * 增厚提亮、受损降饱和成灰绿 —— 不用红色警报：恐吓式视觉会放大焦虑，
+ * 也容易被读成「病情恶化」的医学判断，而护盾只是记录的可视化。
+ */
+const PLANET_COLORS: Record<string, string> = {
+  thickening: '#0E7A5A',
+  stable: '#0A5C44',
+  damaged: '#4F625B',
+  unknown: '#6F827B',
+}
 
 interface ShieldSegment {
   key: string
@@ -30,26 +42,39 @@ interface ShieldSegment {
 interface ShieldCenter {
   /** 护盾值 0-100；null = 数据不足显示「—」 */
   value: number | null
-  /** 环心状态短词（护盾增厚 / 稳固 / 受损） */
+  /** 环心状态短词（护盾增厚 / 护盾稳固 / 星球转阴 / 待点亮） */
   label: string
+  /** 护盾状态，决定星球配色与表情；缺省按 stable 画 */
+  state?: string
 }
 
-/**
- * 画护盾环
- *
- * @param canvas Canvas 2d 节点（selector query 拿到的 node）
- * @param width CSS 宽
- * @param height CSS 高
- * @param dpr 设备像素比
- */
-/**
- * 护盾状态词（与首页「星球防护」卡同一套文案）
- */
+/** 护盾状态词（首页「星球防护」卡与结算反馈共用同一套文案） */
 export function shieldStateText(state: string, delta: number): string {
   if (state === 'thickening') return `护盾增厚${delta > 0 ? ` +${delta}` : ''}`
   if (state === 'stable') return '护盾稳固'
-  if (state === 'damaged') return `护盾受损 ${delta}`
+  if (state === 'damaged') return `星球转阴 ${delta}`
   return '记录还不够，先打卡点亮护盾'
+}
+
+/** 环心短词（受星球直径限制，4 字以内） */
+export function shieldCenterText(state: string): string {
+  if (state === 'thickening') return '护盾增厚'
+  if (state === 'stable') return '护盾稳固'
+  if (state === 'damaged') return '星球转阴'
+  return '待点亮'
+}
+
+/**
+ * 温和建议（受损不恐吓：只陈述记录 + 给一个自己可控的小动作）
+ *
+ * 合规边界：只说「记录显示…」，不说「治疗 / 改善了病情」；
+ * 建议限于作息类，不点名具体药物或操作。
+ */
+export function shieldAdvice(state: string): string {
+  if (state === 'thickening') return '记录显示症状在减轻，护盾在变厚。'
+  if (state === 'stable') return '记录显示症状比较平稳，护盾稳住了。'
+  if (state === 'damaged') return '记录显示症状有些反复，星球转阴 —— 要不要试试今天早点休息？'
+  return '记录还不够，多打几次卡就能点亮护盾。'
 }
 
 /**
@@ -82,6 +107,7 @@ export function animateShieldRing(
       {
         value: center.value === null ? null : Math.round(center.value * k),
         label: center.label,
+        state: center.state,
       }
     )
     if (t < 1) setTimeout(step, 24)
@@ -110,7 +136,19 @@ export function drawShieldRing(
   const radius = width * 0.34
   const lineWidth = width * 0.08
 
-  // 5 段弧：每段 72°，段间留 4° 缝
+  drawSegments(ctx, cx, cy, radius, lineWidth, segments)
+  drawPlanet(ctx, cx, cy, width, radius - lineWidth * 1.2, center)
+}
+
+/** 5 段弧：每段 72°，段间留 4° 缝；先画灰色轨道，再按完整度覆盖属性色 */
+function drawSegments(
+  ctx: any,
+  cx: number,
+  cy: number,
+  radius: number,
+  lineWidth: number,
+  segments: ShieldSegment[]
+): void {
   const segAngle = (Math.PI * 2) / 5
   const gap = (4 * Math.PI) / 180
 
@@ -126,34 +164,76 @@ export function drawShieldRing(
     ctx.stroke()
 
     const pct = Math.max(0, Math.min(100, seg.pct)) / 100
-    if (pct > 0) {
-      ctx.beginPath()
-      ctx.arc(cx, cy, radius, start, start + (end - start) * pct)
-      ctx.strokeStyle = SHIELD_COLORS[seg.key] || '#94A8A0'
-      ctx.lineWidth = lineWidth
-      ctx.stroke()
-    }
+    if (pct <= 0) return
+    ctx.beginPath()
+    ctx.arc(cx, cy, radius, start, start + (end - start) * pct)
+    ctx.strokeStyle = SHIELD_COLORS[seg.key] || '#94A8A0'
+    ctx.lineWidth = lineWidth
+    ctx.stroke()
   })
+}
 
-  // 环心星球（品牌绿）
+/** 环心星球：底色（按状态）+ 表情 + 护盾值 */
+function drawPlanet(
+  ctx: any,
+  cx: number,
+  cy: number,
+  w: number,
+  planetRadius: number,
+  center: ShieldCenter
+): void {
+  const state = center.state || 'stable'
   ctx.beginPath()
-  ctx.arc(cx, cy, radius - lineWidth * 1.2, 0, Math.PI * 2)
-  ctx.fillStyle = PLANET_COLOR
+  ctx.arc(cx, cy, planetRadius, 0, Math.PI * 2)
+  ctx.fillStyle = PLANET_COLORS[state] || PLANET_COLORS.stable
   ctx.fill()
 
-  // 环心文字：护盾值 / 数值 / 状态短词
+  drawFace(ctx, cx, cy, w, state)
+  drawCenterText(ctx, cx, cy, w, center)
+}
+
+/**
+ * 极简表情：两点眼 + 一条口弧
+ *
+ * 增厚 → 明显微笑；稳固 → 浅弧；受损 / 待点亮 → 平直（无表情）。
+ * 不画哭脸 —— 受损只是「这几天状态一般」，不是失败。
+ */
+function drawFace(ctx: any, cx: number, cy: number, w: number, state: string): void {
+  const eyeY = cy - w * 0.105
+  const eyeGap = w * 0.06
+  const eyeRadius = w * 0.016
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
+  ctx.beginPath()
+  ctx.arc(cx - eyeGap, eyeY, eyeRadius, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.arc(cx + eyeGap, eyeY, eyeRadius, 0, Math.PI * 2)
+  ctx.fill()
+
+  const mouthY = cy - w * 0.058
+  const mouthHalf = w * 0.035
+  const depth = state === 'thickening' ? w * 0.05 : state === 'stable' ? w * 0.022 : 0
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
+  ctx.lineWidth = w * 0.012
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(cx - mouthHalf, mouthY)
+  ctx.quadraticCurveTo(cx, mouthY + depth, cx + mouthHalf, mouthY)
+  ctx.stroke()
+}
+
+/** 环心文字：护盾值（大）+ 状态短词（小），都在星球下半部，给表情让位 */
+function drawCenterText(ctx: any, cx: number, cy: number, w: number, center: ShieldCenter): void {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
-  ctx.font = `500 ${Math.round(width * 0.055)}px sans-serif`
-  ctx.fillText('护盾值', cx, cy - width * 0.09)
-
   ctx.fillStyle = '#FFFFFF'
-  ctx.font = `700 ${Math.round(width * 0.13)}px sans-serif`
-  ctx.fillText(center.value === null ? '—' : String(center.value), cx, cy + width * 0.012)
+  ctx.font = `700 ${Math.round(w * 0.12)}px sans-serif`
+  ctx.fillText(center.value === null ? '—' : String(center.value), cx, cy + w * 0.05)
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'
-  ctx.font = `${Math.round(width * 0.05)}px sans-serif`
-  ctx.fillText(center.label, cx, cy + width * 0.105)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.82)'
+  ctx.font = `${Math.round(w * 0.045)}px sans-serif`
+  ctx.fillText(center.label, cx, cy + w * 0.16)
 }

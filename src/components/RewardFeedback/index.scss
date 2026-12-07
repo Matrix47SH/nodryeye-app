@@ -133,6 +133,13 @@
   color: var(--accent);
 }
 
+.rwd-shield-advice {
+  font-size: var(--fs-xs);
+  color: var(--ink-secondary);
+  text-align: center;
+  line-height: 1.6;
+}
+
 /* --- 今日武器部署清单 --- */
 .rwd-weapons {
   width: 100%;

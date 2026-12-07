@@ -7,7 +7,13 @@ import { getSlot, getSlotLabel, formatChineseDate } from '../../utils/time'
 import { groupByDate } from '../../utils/heatmap'
 import type { SlotCell } from '../../utils/heatmap'
 import type { Slot, UserSettings, ShieldStatus } from '../../utils/types'
-import { drawShieldRing, SHIELD_COLORS } from '../../utils/shield-ring'
+import {
+  drawShieldRing,
+  SHIELD_COLORS,
+  shieldStateText,
+  shieldCenterText,
+  shieldAdvice,
+} from '../../utils/shield-ring'
 import { useFontScaleClass } from '../../utils/font-scale'
 import { consumePendingScene, isSceneBound, TERMINAL_BIND_PAGE } from '../../utils/terminal-scene'
 import './index.scss'
@@ -255,24 +261,8 @@ export default function IndexPage() {
      Hook 写在早退之后就是条件 Hook，ready 翻转时 React 抛「hooks 数量不一致」，
      整页直接空白（2026-12-05 实测踩过）。 */
   const shield = progressData?.shield || null
-  const shieldStateLabel = !shield
-    ? ''
-    : shield.state === 'thickening'
-      ? `护盾增厚${shield.delta > 0 ? ` +${shield.delta}` : ''}`
-      : shield.state === 'stable'
-        ? '护盾稳固'
-        : shield.state === 'damaged'
-          ? `护盾受损 ${shield.delta}`
-          : '记录还不够，先打卡点亮护盾'
-  const shieldCenterLabel = !shield
-    ? ''
-    : shield.state === 'thickening'
-      ? '护盾增厚'
-      : shield.state === 'stable'
-        ? '护盾稳固'
-        : shield.state === 'damaged'
-          ? '护盾受损'
-          : '待点亮'
+  const shieldStateLabel = shield ? shieldStateText(shield.state, shield.delta) : ''
+  const shieldAdviceText = shield ? shieldAdvice(shield.state) : ''
 
   /** 护盾数据就绪后画环（Canvas 2d，全平台一致） */
   useEffect(() => {
@@ -285,11 +275,10 @@ export default function IndexPage() {
         if (!field || !field.node) return
         drawShieldRing(field.node, field.width, field.height, Taro.getSystemInfoSync().pixelRatio || 2, shield.segments, {
           value: shield.value,
-          label: shieldCenterLabel,
+          label: shieldCenterText(shield.state),
+          state: shield.state,
         })
       })
-    // shieldCenterLabel 随 shield 派生，不需要进依赖
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shield])
 
   if (!ready) return null
@@ -481,6 +470,9 @@ export default function IndexPage() {
           <View className='idx-shield-ring-wrap'>
             <Canvas type='2d' id='shield-ring' className='idx-shield-ring' />
           </View>
+
+          {/* 温和建议：只陈述记录，受损也不恐吓 */}
+          <Text className='idx-shield-advice'>{shieldAdviceText}</Text>
 
           {/* 5 段护盾 = 5 个病因侧的防御活跃度 */}
           <View className='idx-shield-legend'>

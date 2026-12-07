@@ -24,6 +24,7 @@ const SUITE = [
   { name: 'test-internal-auth-unit', desc: '内部鉴权（本地单测）' },
   { name: 'test-progress-unit', desc: '进步可见 + 护盾结算（本地单测）' },
   { name: 'test-shield-api', desc: '星球护盾 getProgress.shield' },
+  { name: 'test-shield-face', desc: '星球表情（环心配色 / 口弧 / 文案，本地单测）' },
   { name: 'test-patient-actions', desc: '患者动作' },
   { name: 'test-record-edit', desc: '记录编辑与删除' },
   { name: 'test-cold-start', desc: '真实冷启动' },

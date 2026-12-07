@@ -661,6 +661,14 @@
   height: 220px;
 }
 
+.idx-shield-advice {
+  display: block;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
 .idx-shield-legend {
   display: flex;
   flex-direction: column;
