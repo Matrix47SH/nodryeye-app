@@ -249,6 +249,21 @@
   回归：shield-face 45/45 · progress-unit 53/53 · shared-consistency ✅ · taro build 通过。
   ⚠️ devtools 登录过期（`需要重新登录`），像素级目视确认待补 —— 绘制逻辑已由单测覆盖，
   WebView 只用到 arc / quadraticCurveTo / fillText 等标准 Canvas 2d API，失败可优雅降级。
+- 2026-12-10 11:40 — 🔴 Codex · **修 P1 遗留 bug：护盾值口径除数用错 + 像素实测落地**：
+  devtools 登录恢复后做像素级实测（`mp.screenshot` + pngjs 采样），**抓出 P1 的真 bug** ——
+  首页护盾卡显示「护盾值 0」但标题写「护盾增厚 +30」，自相矛盾。
+  根因：`buildShield` 除数用了 `3`（设计时以为严重度 1-3 档），实际滑块是 **0-10 档**
+  （`heatmap.ts` SEVERITY_PRESETS = 0/2/4/7/9）→ 任何近窗均值 ≥3 的患者护盾值恒为 0，
+  delta 也被放大 3.33 倍。修复：除数改 10，导出 `SEVERITY_MAX`，加 4 条防回归用例。
+  修复后实测：护盾值 60 / delta +9，标题与读数一致。
+  新增 `scripts/test-ui-shield-face.js` **20/20**（截图像素级：底色聚类匹配状态色 /
+  表情白像素上下分层 / **口弧中部高于两端 = 微笑而非哭脸**），纳入 run-regression。
+  ⚠️ 踩坑记录：① `mp.evaluate` 里 `ctx.getImageData` 返回「could not be cloned」且超时 →
+  改走 `mp.screenshot()` + pngjs 本地解码；② Canvas 抗锯齿后实际渲染色是期望色的混合值
+  （`#0E7A5A` → `rgb(52,124,92)`），单像素比对必然误判 → 改用颜色聚类取众数；
+  ③ devtools 进程半死（IDE server 断连）需 `pkill -f wechatwebdevtools` 后重启。
+  测试：shield-face 45/45 · progress-unit **57/57**（+4 防回归）· shared-consistency 51/51。
+  已部署：`patient` 云函数重部署。
 
 
 ## Pending Deploy Steps

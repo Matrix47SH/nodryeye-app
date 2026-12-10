@@ -224,8 +224,8 @@ console.log('\n[7] 星球护盾结算（buildShield）')
     windowDays: 7,
   })
 
-  check('护盾值 = (1 - 近窗口均值/3)×100', shield.value === 50, String(shield.value))
-  check('delta = 双窗口差值换算点数（正 = 增厚）', shield.delta === 17, String(shield.delta))
+  check('护盾值 = (1 - 近窗口均值/10)×100', shield.value === 85, String(shield.value))
+  check('delta = 双窗口差值换算点数（正 = 增厚）', shield.delta === 5, String(shield.delta))
   check('症状改善 → state=thickening', shield.state === 'thickening', shield.state)
   check('5 个属性段齐全', shield.segments.length === 5, String(shield.segments.length))
 
@@ -270,6 +270,26 @@ console.log('\n[7] 星球护盾结算（buildShield）')
 
   const empty = progress.buildShield({})
   check('空数据 → 护盾值 null、全段 0', empty.value === null && empty.segments.every((s) => s.pct === 0), JSON.stringify(empty))
+
+  // 防回归：严重度是 0-10 档，除数不是 3（2026-12-10 修复）
+  // 旧口径（÷3）会让任何近窗均值 ≥3 的患者护盾值恒为 0，而标题却写「护盾增厚」
+  const midSeverity = progress.buildShield({
+    severity: { sufficient: true, prevAvg: 4.9, recentAvg: 4, change: -0.9, improved: true, prevCount: 10, recentCount: 10 },
+    interventionRows: [],
+    attrLookup: new Map(),
+    windowDays: 7,
+  })
+  check('中度症状（均值 4）护盾值不为 0', midSeverity.value === 60, String(midSeverity.value))
+  check('中度症状 delta 不被放大（÷10）', midSeverity.delta === 9, String(midSeverity.delta))
+  check('严重度上限导出为 10', progress.SEVERITY_MAX === 10, String(progress.SEVERITY_MAX))
+
+  const maxSeverity = progress.buildShield({
+    severity: { sufficient: true, prevAvg: 10, recentAvg: 10, change: 0, improved: false, prevCount: 5, recentCount: 5 },
+    interventionRows: [],
+    attrLookup: new Map(),
+    windowDays: 7,
+  })
+  check('满档严重度 → 护盾值 0', maxSeverity.value === 0, String(maxSeverity.value))
 }
 
 console.log('\n========================================')

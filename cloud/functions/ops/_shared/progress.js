@@ -393,13 +393,25 @@ function buildProgressInsight({ severity, adherence, streak } = {}) {
 /* ------------------------------------------------------------------ */
 
 /**
+ * 症状严重度上限
+ *
+ * 严重度滑块是 0-10 档（src/utils/heatmap.ts SEVERITY_PRESETS = 0/2/4/7/9），
+ * 护盾值按这个满量程换算。
+ *
+ * 踩过的坑：早期按「1-3 档」设计、除数写了 3，
+ * 于是任何近窗平均严重度 ≥3 的患者护盾值恒为 0（标题却写「护盾增厚」），
+ * delta 也被放大了 3.33 倍。2026-12-10 按实际档位改为 10。
+ */
+const SEVERITY_MAX = 10
+
+/**
  * 星球护盾结算（纯函数，给首页「星球防护」卡片）
  *
  * 隐喻：泪膜 = 星球防护护盾；症状 = 损伤；干预/产品 = 已部署的武器。
  * 口径（不发明医学评分，全部来自真实记录）：
- *   - 护盾值 = (1 - 近 7 天症状平均严重度 / 3) × 100，取整 0-100；
- *     症状严重度 1-3 档；近 7 天 0 条症状 → 值为 null（不下结论）
- *   - delta = (前窗口均值 - 近窗口均值) / 3 × 100，正数 = 护盾增厚
+ *   - 护盾值 = (1 - 近窗口症状平均严重度 / 10) × 100，取整 0-100；
+ *     严重度 0-10 档；近窗口 0 条症状 → 值为 null（不下结论）
+ *   - delta = (前窗口均值 - 近窗口均值) / 10 × 100，正数 = 护盾增厚
  *     双窗口判定与「我的进步」同源（severity trend），保证两处数字一致
  *   - state：thickening / stable / damaged / unknown（数据不足）
  *   - 5 段完整度 = 近 N 天该属性「每日火力」均值 ÷ 5 × 100；
@@ -417,8 +429,10 @@ function buildShield({ severity, interventionRows, attrLookup, windowDays = 7 } 
 
   // 护盾值与状态（症状双窗口）
   const hasRecent = (s.recentCount || 0) > 0
-  const value = hasRecent ? Math.max(0, Math.min(100, Math.round((1 - s.recentAvg / 3) * 100))) : null
-  const delta = s.sufficient ? Math.round(((s.prevAvg - s.recentAvg) / 3) * 100) : 0
+  const value = hasRecent
+    ? Math.max(0, Math.min(100, Math.round((1 - s.recentAvg / SEVERITY_MAX) * 100)))
+    : null
+  const delta = s.sufficient ? Math.round(((s.prevAvg - s.recentAvg) / SEVERITY_MAX) * 100) : 0
   let state = 'unknown'
   if (s.sufficient) {
     if (s.change < 0) state = 'thickening'
@@ -466,6 +480,7 @@ function buildShield({ severity, interventionRows, attrLookup, windowDays = 7 } 
 
 module.exports = {
   MILESTONES,
+  SEVERITY_MAX,
   round1,
   toYmd,
   daysAgo,

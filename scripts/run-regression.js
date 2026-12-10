@@ -43,6 +43,7 @@ const SUITE = [
   { name: 'test-file-upload', desc: '网页端分片上传' },
   { name: 'test-upload-api', desc: '分片上传真实链路' },
   { name: 'test-ui-flow', desc: 'UI 主流程' },
+  { name: 'test-ui-shield-face', desc: 'UI 星球表情像素实测（devtools）' },
   { name: 'test-ui-dashboard', desc: 'UI 看板' },
   { name: 'test-ui-v024', desc: 'UI v0.2.4' },
   { name: 'test-ui-trend-edit', desc: 'UI 记录编辑' },
