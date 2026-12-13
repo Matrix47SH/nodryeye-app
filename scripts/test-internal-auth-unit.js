@@ -111,7 +111,7 @@ for (const src of ['wx_client', 'wx_http', 'wx_crawler', 'wx_paycallback']) {
 }
 
 console.log('\n[2] 定时触发器 / 开发者工具 / 云调用 → 必须放行')
-for (const src of ['wx_trigger', 'wx_devtools', 'scf']) {
+for (const src of ['wx_devtools', 'scf']) {
   currentSource = src
   const allowed = isInternalCall({ internalKey: fakeInternalKey })
   check(`SOURCE=${src} 放行`, allowed === true)
@@ -121,7 +121,7 @@ console.log('\n[2b] 逗号组合 SOURCE → 必须放行（实测值）')
 // 实测值：开发者工具里 patient → agent 的 SOURCE 是 'wx_devtools,scf'
 // 生产路径：真实小程序用户走 patient → agent 是 'wx_client,scf' —— 必须放行，
 // 否则线上 Agent 全程不工作（密钥只有服务端能附加，客户端伪造不了 SOURCE）。
-for (const src of ['wx_devtools,scf', 'scf,wx_devtools', 'wx_client,scf', 'wx_trigger,scf']) {
+for (const src of ['wx_devtools,scf', 'scf,wx_devtools', 'wx_client,scf']) {
   currentSource = src
   const allowed = isInternalCall({ internalKey: fakeInternalKey })
   check(`SOURCE=${src} 放行`, allowed === true)
@@ -138,16 +138,42 @@ console.log('\n[3] 来源不可知 → 必须拒绝（fail closed）')
 currentSource = ''
 check('SOURCE 空 被拒', isInternalCall({ internalKey: fakeInternalKey }) === false)
 
+console.log('\n[3b] 定时触发器 → 免密钥放行（平台不传 internalKey）')
+// 实测（2026-12-13，真机触发器跑通）：
+//   定时触发器 → SOURCE=空，event = {Type:'Timer', TriggerName, Time, Message}
+//   客户端调用 → SOURCE=wx_devtools / wx_client
+//   所以判据是「SOURCE 为空 + Type=Timer」两个条件叠加。
+currentSource = ''
+check('SOURCE 空 + Type=Timer 无密钥也放行', isInternalCall({ Type: 'Timer' }) === true)
+check('SOURCE 空 + Type=Timer 带错密钥也放行（触发器用不上密钥）',
+  isInternalCall({ Type: 'Timer', internalKey: 'wrong' }) === true)
+// 只满足一个条件都不行
+currentSource = ''
+check('SOURCE 空但无 Type → 不走豁免', isInternalCall({}) === false)
+check('SOURCE 空但 Type=Other → 不走豁免', isInternalCall({ Type: 'Other' }) === false)
+currentSource = 'wx_client'
+check('SOURCE=wx_client + Type=Timer 被拒（SOURCE 非空说明是客户端路径）',
+  isInternalCall({ Type: 'Timer' }) === false)
+currentSource = 'wx_devtools'
+check('SOURCE=wx_devtools + Type=Timer 被拒', isInternalCall({ Type: 'Timer' }) === false)
+// 组合 SOURCE 不能当成触发器
+currentSource = 'wx_client,scf'
+check('SOURCE=wx_client,scf + Type=Timer 被拒', isInternalCall({ Type: 'Timer' }) === false)
+
 console.log('\n[4] 密钥不对 → 一律拒绝')
-currentSource = 'wx_trigger'
+// 用 wx_devtools 而不是 wx_trigger —— 触发器走免密钥豁免路径，
+// 密钥校验只对「走密钥通道的来源」生效。
+currentSource = 'wx_devtools'
 check('缺 internalKey 被拒', isInternalCall({}) === false)
 check('错 internalKey 被拒', isInternalCall({ internalKey: 'wrong' }) === false)
 check('空串 internalKey 被拒', isInternalCall({ internalKey: '' }) === false)
 
 console.log('\n[5] 未配置 INTERNAL_KEY → 一律拒绝（fail closed）')
 fakeInternalKey = ''
-currentSource = 'wx_trigger'
+currentSource = 'wx_devtools'
 check('未配置密钥时被拒（即使来源可信）', isInternalCall({ internalKey: '' }) === false)
+currentSource = ''
+check('未配置密钥时触发器仍放行（豁免路径不依赖密钥）', isInternalCall({ Type: 'Timer' }) === true)
 fakeInternalKey = 'test-internal-key-0123456789abcdef'
 
 console.log('\n[6] requireInternalCall 抛 403')

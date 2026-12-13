@@ -29,6 +29,27 @@ exports.main = async (event) => {
   // 内部调用鉴权：定时触发器 / 开发者工具才放行
   requireInternalCall(event, '每日结算')
 
+  // 运行痕迹：落库而不是只打 console.log ——
+  // 环境未开通日志服务时 console.log 的内容查不到，
+  // 只有落库才能事后核对「定时任务到底有没有按时跑」。
+  //
+  // 这条写在鉴权「之后」，只能证明「鉴权放行了、业务跑完了」。
+  // 想区分「压根没触发」和「触发了但被拦」，需要在鉴权之前再记一条 ——
+  // 调试期靠那条排查，稳态只留这一条即可（每天一条，噪音可控）。
+  db.collection('audit_log').add({
+    data: {
+      actor_id: 'system',
+      actor_role: 'admin',
+      action: 'trigger_passed',
+      target_type: 'settleDayStatus',
+      target_id: String((event && event.TriggerName) || 'unknown'),
+      detail: '鉴权通过',
+      created_at: Date.now(),
+    },
+  }).catch((err) => {
+    console.error('[settleDayStatus] 写运行痕迹失败:', err && err.message ? err.message : err)
+  })
+
   const yesterday = new Date()
   yesterday.setDate(yesterday.getDate() - 1)
   const dateStr = formatDate(yesterday)

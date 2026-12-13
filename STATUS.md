@@ -264,6 +264,33 @@
   ③ devtools 进程半死（IDE server 断连）需 `pkill -f wechatwebdevtools` 后重启。
   测试：shield-face 45/45 · progress-unit **57/57**（+4 防回归）· shared-consistency 51/51。
   已部署：`patient` 云函数重部署。
+- 2026-12-13 11:30 — 🔴 Codex · **mp 后台 5 项：触发器已配 + 修鉴权硬阻塞 + 自检脚本**：
+  ① **定时触发器已配**（阻塞项 #2 从「待配」转「已配」）：配置源写进 `cloudbaserc.json`
+  的 `functions[].triggers`，用 `tcb fn trigger create <fn>` 从配置创建。
+  `dailySettle` cron `5 0 0 * * * *`（每日 00:05 UTC+8）· `weeklyReport` cron
+  `0 0 8 * * MON *`（每周一 08:00）。**已实测触发器真跑通**（临时改每分钟 →
+  `audit_log` 出现 `trigger_passed`）。
+  ② **修鉴权硬阻塞**：触发器调用时平台**不传 internalKey** → 原 `requireInternalCall`
+  强制要密钥 → 触发器每晚必 403。加「定时触发器免密钥豁免」。
+  ③ ⚠️ **踩坑：微信官方文档说触发器 `SOURCE === 'wx_trigger'`，实测是空字符串**。
+  实测对照（2026-12-13 真机）：
+  | 路径 | SOURCE | event keys |
+  |---|---|---|
+  | 定时触发器 | **空** | Message,Time,TriggerName,Type |
+  | 小程序客户端 | wx_devtools / wx_client | 多 tcbContext,userInfo |
+  | tcb fn invoke | 空 | — |
+  微信云开发与腾讯云 CloudBase 的触发器行为不同，**按文档写会静默失效**。
+  最终判据 = `SOURCE 为空` **且** `event.Type === 'Timer'`（两条件缺一不可：
+  只看 SOURCE 空会把 `tcb fn invoke` 也放行；只看 Type 会被客户端伪造 ——
+  实测客户端传 `{Type:'Timer', tcbContext:'SPOOFED'}` 时平台注入的 SOURCE 仍是 wx_devtools）。
+  ④ 新增 `scripts/check-launch-readiness.js`（上线前自检，纳入 run-regression）：
+  自动检出触发器配置 / 内容安全 / AI 模型现状，替代人工肉眼核对。
+  ⑤ 阻塞项 #4 内容安全、#5 AI 模型：**CLI 无对应接口，必须人工**。
+  AI 模型实测细分：`hy3`=429（套餐额度耗尽）、`hy4`/`hy4-flash`/`deepseek-v4.1-flash`=403（未开通）。
+  ⑥ 触发器运行痕迹落 `audit_log`（`trigger_passed`）—— 环境未开通日志服务时
+  console.log 查不到，只有落库才能核对「定时任务有没有按时跑」。
+  测试：internal-auth-unit **29/29**（+7 触发器判据用例）· 回归子集 9/0 · shared-consistency 51/51。
+  已部署：`settleDayStatus` / `generateWeekly` / `agent` 重部署。
 
 
 ## Pending Deploy Steps
@@ -279,10 +306,10 @@
 | # | 级别 | 项 | 在哪做 | 状态 |
 |---|---|---|---|---|
 | 1 | 🟢 | `agent` / `settleDayStatus` / `generateWeekly` 云函数无鉴权，任意小程序用户可调用 | ✅ 已修：`INTERNAL_KEY` + SOURCE 白名单双条件 | 已修 |
-| 2 | 🔴 | `settleDayStatus` / `generateWeekly` 定时触发器未配置（控制台显示「触发器：无」） | 云开发控制台 → 云函数 → 触发器 | 待配 |
+| 2 | 🔴 | `settleDayStatus` / `generateWeekly` 定时触发器未配置（控制台显示「触发器：无」） | ✅ 已配（CLI `tcb fn trigger create`，配置源 `cloudbaserc.json`）· `dailySettle` cron `5 0 0 * * * *`（每日 00:05）· `weeklyReport` cron `0 0 8 * * MON *`（每周一 08:00）· **已实测触发器真跑通**（临时改每分钟 → audit_log 出现 `trigger_passed`） | 已配 |
 | 3 | 🟢 | `agent` 缺 `secret.json`（`scripts/sync-secrets.js` 的 TARGETS 不含 agent） | ✅ 已修：TARGETS 已加 agent | 已修 |
-| 4 | 🔴 | 内容审核 `msgSecCheck` 报 `-604101`（openapi 无权限），UGC 全靠降级放行 | mp 后台开通内容安全 / 云环境绑微信凭据 | 待开通 |
-| 5 | 🔴 | AI 生文模型 403/429，Agent 实际产出 0 条 | 云开发控制台 → AI → 生文模型 开启 | 待开通 |
+| 4 | 🔴 | 内容审核 `msgSecCheck` 报 `-604101`（openapi 无权限），UGC 全靠降级放行 | mp 后台开通内容安全 / 云环境绑微信凭据（**CLI 无对应接口，必须人工**；`check-launch-readiness.js` 可自动检出当前状态） | 待开通 |
+| 5 | 🔴 | AI 生文模型 403/429，Agent 实际产出 0 条 | 云开发控制台 → AI → 生文模型 开启（**CLI 无对应接口，必须人工**）。实测：`hy3`=429 套餐额度耗尽，`hy4`/`hy4-flash`/`deepseek-v4.1-flash`=403 未开通 | 待开通 |
 | 6 | 🟡 | 同声传译插件未添加，语音转文字不可用（其余打卡不受影响） | mp 后台 → 设置 → 第三方设置 → 插件管理 | 待加 |
 | 7 | 🔴 | 服务类目未选（应选「工具 → 健康管理」，资质要求为 `/`） | mp 后台 → 设置 → 基本设置 → 服务类目 | 待选 |
 | 8 | 🟡 | 隐私声明未在 mp 后台补（录音 / 相册 / 报告上传 / 用药记录上传） | mp 后台 → 用户隐私保护指引 | 待补 |
@@ -290,6 +317,8 @@
 | 10 | 🟢 | 「AI 问诊」「诊断报告」等诊疗倾向文案 | ✅ 已按拍板改为合规措辞：「AI 问诊」→「AI 健康咨询」·「诊断报告」→「检查报告」·「处方」→「用药记录」（协议与落地页的免责句保留「处方」原词 —— 那是「不提供处方」的保护性表述）。功能不变，仅改文案 | 已处理 |
 | 11 | 🟢 | 落地页引用的旧域名 `traesite.cn` | ✅ 已无残留（全仓 grep 仅剩 deploy.sh 的发布守卫；守卫在每次部署时校验，发布包过检） | 已处理 |
 | 12 | 🟡 | 版本备份 | ✅ 本地 commit 已完成（2 个恢复点：功能全量 + P0 修复）；GitHub 私有远端按用户拍板暂不建，上线前可再推 | 本地已备份 |
+
+> **自检入口**：`node scripts/check-launch-readiness.js` —— 自动检测上表第 2/4/5 项现状（触发器配置 / 内容安全 / AI 模型），第 7/8 项需人工确认。已纳入 `run-regression`。
 
 ## Latest Verification
 

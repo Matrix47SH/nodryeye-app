@@ -11,9 +11,11 @@
  *   定时触发器调用没有用户上下文（OPENID 为空），也没有员工 token，
  *   用 resolveActor 会让定时任务直接失效。所以内部调用走独立的密钥通道。
  *
- * 判定口径（两条同时满足才放行）：
- *   1. event.internalKey 与云端配置的 INTERNAL_KEY 一致（常量时间比较）
- *   2. 调用来源是内部可信来源
+ * 判定口径（三条路径）：
+ *   A. 定时触发器 → SOURCE 为空 + event.Type === 'Timer' → 放行（免密钥，见下）
+ *   B. 内部密钥通道 → event.internalKey 匹配（常量时间比较）
+ *   C. 来源白名单 → SOURCE 在受信集合内
+ *   B 与 C 必须同时满足；A 单独满足即可。
  *
  * ⚠️ **SOURCE 可能是逗号组合值，不是单个枚举值**：
  *   实测（2026-12-05）开发者工具里 patient → agent 的 SOURCE 是
@@ -32,8 +34,13 @@
  *   小程序端（'wx_client'）与 HTTP（'wx_http'）拿不到 INTERNAL_KEY，
  *   自然被挡住 —— 密钥只存在云端 secret.json 里。
  *
- * 依据：微信官方文档说明可在云函数内用 getWXContext().SOURCE 判断调用来源，
- * SOURCE 枚举含 wx_trigger / wx_devtools / wx_client / wx_http。
+ * ⚠️ **定时触发器的 SOURCE 不是 'wx_trigger'，是空字符串**（2026-12-13 真机实测）：
+ *   微信官方文档说触发器可以用 `getWXContext().SOURCE === 'wx_trigger'` 判断，
+ *   但微信云开发（不是腾讯云 CloudBase）的触发器实测 **SOURCE 为空**。
+ *   按文档写会静默失效 —— 触发器每晚跑但每次都被 403 拦下，
+ *   而排查时日志里只有「来源不在白名单（SOURCE=空）」，看不出真正原因。
+ *   实测对照见 TRIGGER_SOURCE 常量的注释。
+ *
  * 参考：https://developers.weixin.qq.com/miniprogram/dev/wxcloudservice/wxcloud/guide/functions/triggers.html
  */
 
@@ -46,6 +53,36 @@ const { getSecret } = require('./secrets')
  * 只包含「不含客户端标记」的三种 —— 它们各自都代表一次纯服务端发起。
  */
 const TRUSTED_SOURCES = new Set(['wx_trigger', 'wx_devtools'])
+
+/**
+ * 定时触发器来源
+ *
+ * 定时触发器调用时 **拿不到 internalKey**（event 由微信平台生成，
+ * 只有 Type / TriggerName / Time 这些平台字段，没有自定义 payload 通道），
+ * 所以触发器路径必须免密钥放行，否则每晚定时任务都会 403。
+ *
+ * ⚠️ 实测（2026-12-13，真机触发器跑通后实测）：
+ *   定时触发器调用时 `getWXContext().SOURCE` 是 **空字符串**，不是文档说的
+ *   'wx_trigger'。微信云开发与腾讯云 CloudBase 的触发器行为不同。
+ *   实测对照：
+ *     定时触发器        → SOURCE=空   event keys = Message,Time,TriggerName,Type
+ *     小程序客户端调用   → SOURCE=wx_devtools（生产是 wx_client）
+ *     tcb fn invoke    → SOURCE=空
+ *   所以判据是「SOURCE 为空」，而不是 'wx_trigger'。
+ *
+ * 为什么免密钥仍然安全：
+ *   1. SOURCE 由微信平台在云函数执行时注入，**小程序端无法伪造** ——
+ *      客户端伪造 event.tcbContext / event.SOURCE 只会变成普通 event 字段，
+ *      平台注入的 getWXContext() 不受影响（实测已验证）。
+ *      客户端路径的 SOURCE 恒为 wx_client / wx_devtools，不会是空。
+ *   2. event.Type === 'Timer' 单独用**不安全**（callFunction 的 data 直接映射
+ *      成 event，客户端传 {Type:'Timer'} 就能骗过），必须与 SOURCE 为空叠加。
+ *
+ *   3. tcb fn invoke（CLI 手动调用）同样是 SOURCE 为空 —— 它需要密钥才能过，
+ *      不会因为这条豁免而放松（豁免只在 event.Type === 'Timer' 时生效）。
+ */
+const TRIGGER_SOURCE = ''
+const TRIGGER_EVENT_TYPE = 'Timer'
 
 /**
  * 云调用来源标记
@@ -117,12 +154,36 @@ function getSource() {
 }
 
 /**
+ * 是否是定时触发器调用
+ *
+ * 判定：SOURCE 为空（平台在触发器路径下不注入来源）+ event.Type === 'Timer'。
+ * 两个条件缺一不可 ——
+ *   - 只看 SOURCE 为空：tcb fn invoke 也是空，会被误判成触发器
+ *     （invoke 是人工操作，豁免它等于放开一条人工通道）
+ *   - 只看 event.Type：客户端可伪造（callFunction 的 data 直接映射成 event）
+ *
+ * @param {object} event 云函数事件
+ * @returns {boolean}
+ */
+function isTriggerCall(event) {
+  if (getSource() !== TRIGGER_SOURCE) return false
+  return String((event && event.Type) || '') === TRIGGER_EVENT_TYPE
+}
+
+/**
  * 是否是可信的内部调用
+ *
+ * 判定顺序（先触发器、后密钥）：
+ *   1. 定时触发器（SOURCE 空 + Type=Timer）→ 放行（平台不传 internalKey）
+ *   2. 否则要求「internalKey 匹配 + 来源可信」
  *
  * @param {object} event 云函数事件
  * @returns {boolean}
  */
 function isInternalCall(event) {
+  // 定时触发器：SOURCE 由平台注入、无法伪造，且平台不传 internalKey
+  if (isTriggerCall(event)) return true
+
   const expected = getSecret('INTERNAL_KEY')
   // 未配置 INTERNAL_KEY → 内部调用通道关闭（fail closed）
   if (!expected) return false
@@ -161,8 +222,11 @@ function requireInternalCall(event, label) {
 
 module.exports = {
   TRUSTED_SOURCES,
+  TRIGGER_SOURCE,
+  TRIGGER_EVENT_TYPE,
   getSource,
   isTrustedSource,
+  isTriggerCall,
   isInternalCall,
   requireInternalCall,
 }

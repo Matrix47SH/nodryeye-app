@@ -32,6 +32,22 @@ exports.main = async (event) => {
   // 内部调用鉴权：定时触发器 / 开发者工具才放行
   requireInternalCall(event, '周报生成')
 
+  // 运行痕迹：落库而不是只打 console.log（环境未开通日志服务时查不到 console.log）。
+  // 用来事后核对「周报到底有没有按时生成」。
+  db.collection('audit_log').add({
+    data: {
+      actor_id: 'system',
+      actor_role: 'admin',
+      action: 'trigger_passed',
+      target_type: 'generateWeekly',
+      target_id: String((event && event.TriggerName) || 'unknown'),
+      detail: '鉴权通过',
+      created_at: Date.now(),
+    },
+  }).catch((err) => {
+    console.error('[generateWeekly] 写运行痕迹失败:', err && err.message ? err.message : err)
+  })
+
   const now = new Date()
   const dayOfWeek = now.getDay() || 7
   const thisMonday = new Date(now)

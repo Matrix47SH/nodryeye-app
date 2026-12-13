@@ -20,14 +20,28 @@
       "timeout": 30,
       "memorySize": 256,
       "runtime": "Nodejs16.13",
-      "description": "每日结算日状态（定时触发）"
+      "description": "每日结算日状态（定时触发）",
+      "triggers": [
+        {
+          "name": "dailySettle",
+          "type": "timer",
+          "config": "5 0 0 * * * *"
+        }
+      ]
     },
     {
       "name": "generateWeekly",
       "timeout": 30,
       "memorySize": 256,
       "runtime": "Nodejs16.13",
-      "description": "每周生成周报（定时触发）"
+      "description": "每周生成周报（定时触发）",
+      "triggers": [
+        {
+          "name": "weeklyReport",
+          "type": "timer",
+          "config": "0 0 8 * * MON *"
+        }
+      ]
     },
     {
       "name": "ops",

@@ -58,6 +58,7 @@ const SUITE = [
   { name: 'test-api-ratelimit', desc: 'api 路由与限频' },
   { name: 'test-web-live', desc: '网页 live 模式联调' },
   { name: 'test-api', desc: 'api 云函数端到端' },
+  { name: 'check-launch-readiness', desc: '上线前自检（触发器 / 内容安全 / AI 模型）' },
 ]
 
 /** 依赖 tcb CLI（登录过期，无法直写数据库） */
