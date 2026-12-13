@@ -291,6 +291,14 @@
   console.log 查不到，只有落库才能核对「定时任务有没有按时跑」。
   测试：internal-auth-unit **29/29**（+7 触发器判据用例）· 回归子集 9/0 · shared-consistency 51/51。
   已部署：`settleDayStatus` / `generateWeekly` / `agent` 重部署。
+- 2026-12-13 11:50 — 🟢 Codex · **GitHub 私有远端建立（风险 R1 解除）**：
+  用户提供 `git@github.com:Matrix47SH/nodryeye-app.git`，SSH 密钥认证通过（`gh` CLI 的
+  keyring token 失效但 SSH 通道正常，不影响推送）。
+  推送前安全检查：`.gitignore` 已排除 `.secrets/` 与 `cloud/functions/*/secret.json`；
+  全量高熵扫描仅命中 `dryeye-dev-secret-change-me`（开发兜底值，生产由 secret.json 覆盖），
+  无真实密钥。独立 clone 到 `/tmp/clone-verify` 验证：11 个提交 · 450 文件 ·
+  无 `.secrets/` · 无 `secret.json`。已打 2 个 tag（`v0.0.1-init` / `v0.1.0-launch-prep`）。
+  ⚠️ 遗留：`gh auth login` 的 token 仍失效（只影响 gh CLI，不影响 git 推送）。
 
 
 ## Pending Deploy Steps
@@ -316,7 +324,7 @@
 | 9 | 🟡 | 小程序码图片缺（落地页扫码弹窗显示兜底文案） | mp 后台生成后放 `web/landing/assets/miniprogram-qrcode.png` | 待补 |
 | 10 | 🟢 | 「AI 问诊」「诊断报告」等诊疗倾向文案 | ✅ 已按拍板改为合规措辞：「AI 问诊」→「AI 健康咨询」·「诊断报告」→「检查报告」·「处方」→「用药记录」（协议与落地页的免责句保留「处方」原词 —— 那是「不提供处方」的保护性表述）。功能不变，仅改文案 | 已处理 |
 | 11 | 🟢 | 落地页引用的旧域名 `traesite.cn` | ✅ 已无残留（全仓 grep 仅剩 deploy.sh 的发布守卫；守卫在每次部署时校验，发布包过检） | 已处理 |
-| 12 | 🟡 | 版本备份 | ✅ 本地 commit 已完成（2 个恢复点：功能全量 + P0 修复）；GitHub 私有远端按用户拍板暂不建，上线前可再推 | 本地已备份 |
+| 12 | 🟢 | 版本备份 | ✅ 已建 GitHub 私有远端 `git@github.com:Matrix47SH/nodryeye-app.git`（2026-12-13）· 11 个提交 + 450 文件 + 2 个 tag（`v0.0.1-init` / `v0.1.0-launch-prep`）· 已独立 clone 验证完整性、密钥零入库 | 本地 + 远端双备份 |
 
 > **自检入口**：`node scripts/check-launch-readiness.js` —— 自动检测上表第 2/4/5 项现状（触发器配置 / 内容安全 / AI 模型），第 7/8 项需人工确认。已纳入 `run-regression`。
 

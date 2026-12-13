@@ -36,6 +36,19 @@ export default function Onboarding() {
 
   const handleStart = () => setStep(2)
   const handleDecline = () => Taro.exitMiniProgram()
+
+  /**
+   * 同步微信侧的隐私同意状态
+   *
+   * 微信要求：后台声明了隐私接口后，用户必须对隐私政策点过「同意」，
+   * 否则 chooseMedia / 录音 这些接口会被拒绝。
+   * 官方组件 <Button open-type="agreePrivacyAuthorization"> 在用户点击时
+   * 才会把同意状态同步给微信 —— 回调里再放行后续操作。
+   *
+   * ⚠️ 两个回调都走这里：onClick 保证「勾了就能继续」（老基础库没有隐私
+   * 组件回调时也能走通），onAgreeprivacyauthorization 保证「微信侧状态已同步」。
+   * 两者都幂等 —— 重复调 setStep(3) 无副作用。
+   */
   const handleConsent = () => {
     if (!consentChecked) return
     setStep(3)
@@ -189,9 +202,22 @@ export default function Onboarding() {
             </View>
 
             <View className='onb-footer'>
+              {/*
+                open-type="agreePrivacyAuthorization"：
+                微信官方隐私同意按钮。用户点击时，微信才会把「已同意隐私政策」
+                这个状态同步到后台 —— 之后 chooseMedia / 录音这些接口才会被放行。
+
+                不用官方弹窗组件的原因：官方样式固定，无法融入品牌视觉；
+                这里复用 onboarding 已有的隐私勾选框，体验连贯。
+
+                ⚠️ 事件名是全小写（微信的 bindagreeprivacyauthorization），
+                Taro 里用 onAgreeprivacyauthorization 对应。
+              */}
               <Button
                 className='btn btn-primary'
                 disabled={!consentChecked}
+                open-type='agreePrivacyAuthorization'
+                onAgreeprivacyauthorization={handleConsent}
                 onClick={handleConsent}
               >
                 同意并继续

@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Picker } from '@tarojs/components'
 import { callCloud, handleCloudError } from '../../utils/cloud'
+import { openPrivacyContract } from '../../utils/privacy'
 import { useSettings, getTodayPoints, getTotalPoints } from '../../store'
 import { useFontScaleClass } from '../../utils/font-scale'
 import { DEFAULT_REMINDER_TIME, DEFAULT_WAKE_TIME } from '../../utils/constants'
@@ -384,6 +385,19 @@ export default function MinePage() {
     Taro.navigateTo({ url: '/pages/agreement/index?type=privacy' })
   }, [])
 
+  /**
+   * 打开微信官方的《小程序用户隐私保护指引》
+   *
+   * 为什么要两个入口：
+   *   - 「隐私政策」= 产品自己的完整条款（读起来像人话）
+   *   - 「官方隐私指引」= 后台在微信平台配置的那份（微信审核要求可访问，
+   *     且这份声明了具体处理哪些信息、对应什么接口）
+   * 两者并存不冲突：官方那份是合规凭证，产品那份是知情说明。
+   */
+  const goOfficialPrivacy = useCallback(() => {
+    openPrivacyContract()
+  }, [])
+
   /** 跳转用户协议 */
   const goTerms = useCallback(() => {
     Taro.navigateTo({ url: '/pages/agreement/index?type=terms' })
@@ -636,6 +650,20 @@ export default function MinePage() {
             <View className='mine-row-text'>
               <Text className='mine-row-title'>用户协议</Text>
               <Text className='mine-row-desc'>服务内容与使用规范</Text>
+            </View>
+          </View>
+          <View className='mine-row-right'>
+            <Text className='mine-row-arrow'>›</Text>
+          </View>
+        </View>
+
+        {/* 微信官方隐私保护指引（后台配置的那份，审核要求可访问） */}
+        <View className='mine-row' onClick={goOfficialPrivacy}>
+          <View className='mine-row-left'>
+            <Text className='mine-row-icon'>🛡</Text>
+            <View className='mine-row-text'>
+              <Text className='mine-row-title'>官方隐私保护指引</Text>
+              <Text className='mine-row-desc'>我们收集哪些信息、为什么收集</Text>
             </View>
           </View>
           <View className='mine-row-right'>
